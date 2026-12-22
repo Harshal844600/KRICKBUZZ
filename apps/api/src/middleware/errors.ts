@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { logger } from '../config/logger.js';
+import { reportErrorToSentry } from '../config/metrics.js';
 
 export class AppError extends Error {
   readonly statusCode: number;
@@ -38,6 +39,7 @@ export function errorHandler(
   if (err instanceof AppError) {
     if (err.statusCode >= 500) {
       logger.error(err.message, { scope: 'http', requestId, code: err.code });
+      reportErrorToSentry(err, { requestId, code: err.code, route: req.path });
     }
     res.status(err.statusCode).json({
       error: err.message,
@@ -81,6 +83,7 @@ export function errorHandler(
   }
 
   logger.error('Unhandled API error', { scope: 'http', requestId, error: err });
+  reportErrorToSentry(err, { requestId, route: req.path });
   res.status(500).json({
     error: 'Internal server error',
     code: 'INTERNAL_ERROR',

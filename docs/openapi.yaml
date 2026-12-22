@@ -1,0 +1,300 @@
+openapi: 3.1.0
+info:
+  title: KRIKBUZZ LIVE API
+  version: 1.0.0
+  description: |
+    Real-time cricket match centre REST API ("Every Ball. Every Moment. Every Fan.").
+    Supports Bearer token auth (Supabase JWT) and HttpOnly SameSite=Lax session cookies.
+    WebSocket stream available at `/ws?matchId=<id>&since=<seq>`.
+servers:
+  - url: http://localhost:4000
+    description: Local API & WebSocket Hub
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: krikbuzz_access
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error, code]
+      properties:
+        error: { type: string }
+        code: { type: string }
+        requestId: { type: string }
+        details: {}
+    AuthUser:
+      type: object
+      required: [id, name, email, role]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [fan, admin] }
+        avatarUrl: { type: string, nullable: true }
+    AuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token: { type: string }
+        refreshToken: { type: string }
+        user: { $ref: '#/components/schemas/AuthUser' }
+    PredictionRequest:
+      type: object
+      required: [innings, over, bucket]
+      properties:
+        innings: { type: integer, minimum: 1, maximum: 2 }
+        over: { type: integer, minimum: 1, maximum: 50 }
+        bucket: { type: string, enum: ['0-5', '6-10', '11+'] }
+paths:
+  /api/health:
+    get:
+      summary: Required uptime health contract
+      responses:
+        '200':
+          description: Service alive
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, const: ok }
+  /api/health/live:
+    get:
+      summary: Liveness probe
+      responses:
+        '200': { description: Process alive with uptime }
+  /api/health/ready:
+    get:
+      summary: Readiness probe (DB, Redis, AI provider health, queue depth)
+      responses:
+        '200': { description: All required dependencies ready }
+        '503': { description: Critical dependency unavailable }
+  /metrics:
+    get:
+      summary: Prometheus text exposition metrics (requires Bearer METRICS_TOKEN in production)
+      responses:
+        '200': { description: text/plain Prometheus metrics }
+        '401': { description: Missing or invalid METRICS_TOKEN }
+        '403': { description: Disabled in production without METRICS_TOKEN }
+  /api/auth/signup:
+    post:
+      summary: Create a fan account (sets HttpOnly cookies and returns JWT)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, name]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                name: { type: string, minLength: 2, maxLength: 60 }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { description: Validation error }
+        '409': { description: Email already registered }
+        '429': { description: Auth rate limit exceeded }
+  /api/auth/login:
+    post:
+      summary: Sign in (sets HttpOnly cookies and returns JWT)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401': { description: Invalid credentials }
+        '429': { description: Auth rate limit exceeded }
+  /api/auth/refresh:
+    post:
+      summary: Rotate access token using body refreshToken or HttpOnly refresh cookie
+      responses:
+        '200':
+          description: Refreshed session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401': { description: Invalid or expired refresh token }
+  /api/auth/logout:
+    post:
+      summary: Revoke session and clear HttpOnly auth cookies
+      responses:
+        '200': { description: Logged out }
+  /api/auth/me:
+    get:
+      summary: Current authenticated user
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      responses:
+        '200': { description: Current profile }
+        '401': { description: Unauthorized }
+    patch:
+      summary: Update safe profile fields (name, avatarUrl; role escalation blocked)
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      responses:
+        '200': { description: Updated profile }
+        '400': { description: Validation error }
+        '401': { description: Unauthorized }
+        '403': { description: CSRF origin rejected }
+  /api/matches:
+    get:
+      summary: List live, upcoming, and demo matches (includes feed source and staleness metadata)
+      responses:
+        '200': { description: Match list with realFeedSource, realFeedStale, realFeedCachedAt }
+  /api/matches/real/{cricApiId}/squad:
+    get:
+      summary: Fetch real player squads via CricketData.org API
+      parameters:
+        - in: path
+          name: cricApiId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Squad lists }
+        '503': { description: CRICKETDATA_API_KEY unconfigured }
+  /api/matches/real/{cricApiId}/scorecard:
+    get:
+      summary: Fetch full batting/bowling scorecard via CricketData.org API
+      parameters:
+        - in: path
+          name: cricApiId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Detailed scorecard }
+        '404': { description: Scorecard not available yet }
+        '503': { description: CRICKETDATA_API_KEY unconfigured }
+  /api/matches/{id}:
+    get:
+      summary: Authoritative match scoreboard and simulator status
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: cycle
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Match scoreboard }
+        '404': { description: Match not found }
+  /api/matches/{id}/balls:
+    get:
+      summary: Ordered historical delivery replay after sequence cursor
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: since
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
+      responses:
+        '200': { description: Array of balls with strictly increasing integer seq }
+  /api/matches/{id}/predictions:
+    get:
+      summary: Authenticated fan's predictions for a match
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      responses:
+        '200': { description: Prediction list }
+        '401': { description: Unauthorized }
+    post:
+      summary: Submit an over prediction before the over begins
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PredictionRequest' }
+      responses:
+        '201': { description: Prediction saved }
+        '401': { description: Unauthorized }
+        '409': { description: Duplicate prediction or target over already locked }
+  /api/matches/{id}/leaderboard:
+    get:
+      summary: Deterministic prediction leaderboard
+      responses:
+        '200': { description: Ranked leaderboard entries }
+        '404': { description: Match not found }
+  /api/matches/{id}/chat:
+    get:
+      summary: Approved match chat history
+      responses:
+        '200': { description: Chat messages }
+    post:
+      summary: Post moderated fan chat message (5 messages / 10 seconds per user)
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 400 }
+      responses:
+        '201': { description: Approved and broadcast }
+        '401': { description: Unauthorized }
+        '422': { description: Rejected by AI or deterministic safety moderation }
+        '429': { description: Rate limit exceeded (max 5 / 10s) }
+  /api/matches/{id}/ask:
+    post:
+      summary: Grounded Ask the Match AI assistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question: { type: string, minLength: 2, maxLength: 300 }
+      responses:
+        '200': { description: Grounded answer with intent, factsUsed, and provider }
+        '429': { description: Ask AI rate limit exceeded }
+  /api/matches/{id}/simulate:
+    post:
+      summary: Admin-only simulator control (start, stop, restart, step)
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      responses:
+        '200': { description: Action executed }
+        '401': { description: Unauthorized }
+        '403': { description: Admin role required }
+  /api/admin/telemetry:
+    get:
+      summary: Admin operational telemetry snapshot
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      responses:
+        '200': { description: Simulator, WS, DB, moderation, AI health telemetry }
+        '403': { description: Admin role required }
+  /api/admin/audit-logs:
+    get:
+      summary: Recent admin and moderation audit logs
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      responses:
+        '200': { description: Audit log entries }
+        '403': { description: Admin role required }

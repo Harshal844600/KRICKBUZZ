@@ -1,6 +1,7 @@
 import type { AskMatchResponse, InningsScoreboard, MatchScoreboard } from '@krikbuzz/shared';
 import type { MatchesRepository } from '../matches/matches.repository.js';
 import type { LlmService } from './providers/llm-provider.js';
+import { metrics } from '../../config/metrics.js';
 
 type AskIntent =
   | 'top_scorer'
@@ -388,6 +389,7 @@ export class AskMatchService {
     const question = rawQuestion.trim();
 
     if (detectPromptInjection(question)) {
+      metrics.aiRequestsTotal.inc({ task: 'ask', provider: 'safety-guard', outcome: 'rejected_injection' });
       return {
         answer: INSUFFICIENT_DATA_MESSAGE,
         intent: 'rejected_injection',
@@ -415,6 +417,7 @@ export class AskMatchService {
 
     if (this.llm.hasLiveProvider()) {
       const llmRes = await this.llm.generate({
+        task: 'ask',
         systemPrompt: [
           'You are Ask the Match, a strictly grounded cricket assistant.',
           'Answer the user question concisely (1-2 sentences) using ONLY the verified JSON facts supplied below.',
@@ -436,6 +439,9 @@ export class AskMatchService {
           factsUsed: bundle.facts,
           provider: llmRes.provider,
         };
+      }
+      if (llmRes) {
+        metrics.aiRequestsTotal.inc({ task: 'ask', provider: llmRes.provider, outcome: 'hallucination_blocked' });
       }
     }
 

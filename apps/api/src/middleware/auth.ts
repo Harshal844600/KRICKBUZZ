@@ -1,6 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { AuthUser, UserRole } from '@krikbuzz/shared';
+import type { AppConfig } from '../config/env.js';
 import type { AuthService } from '../modules/auth/auth.service.js';
+import { ACCESS_COOKIE_NAME, parseCookies } from './cookies.js';
 import { AppError } from './errors.js';
 
 declare global {
@@ -8,6 +10,7 @@ declare global {
     interface Request {
       user?: AuthUser;
       accessToken?: string;
+      authSource?: 'bearer' | 'cookie';
     }
   }
 }
@@ -22,17 +25,62 @@ export function extractBearerToken(req: Request): string | null {
   return parts[1].trim();
 }
 
+export function extractAuthToken(req: Request): { token: string; source: 'bearer' | 'cookie' } | null {
+  const bearer = extractBearerToken(req);
+  if (bearer) return { token: bearer, source: 'bearer' };
+  const cookies = parseCookies(req);
+  const cookieToken = cookies[ACCESS_COOKIE_NAME];
+  if (cookieToken) return { token: cookieToken, source: 'cookie' };
+  return null;
+}
+
+/**
+ * CSRF protection for cookie-authenticated mutations:
+ * Bearer-header requests are immune to browser CSRF; cookie-only mutating requests
+ * carrying an Origin header from a disallowed origin are rejected in production.
+ */
+export function createCsrfOriginCheck(config: AppConfig) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const method = req.method.toUpperCase();
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+      next();
+      return;
+    }
+    if (extractBearerToken(req)) {
+      next();
+      return;
+    }
+    const cookies = parseCookies(req);
+    if (!cookies[ACCESS_COOKIE_NAME] && !req.path.endsWith('/refresh')) {
+      next();
+      return;
+    }
+    const origin = req.header('origin');
+    if (
+      origin &&
+      config.isProd &&
+      !config.corsOrigins.includes('*') &&
+      !config.corsOrigins.includes(origin)
+    ) {
+      next(new AppError(403, 'Untrusted origin rejected by CSRF protection', 'CSRF_ORIGIN_REJECTED'));
+      return;
+    }
+    next();
+  };
+}
+
 export function createAuthMiddleware(authService: AuthService) {
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     try {
-      const token = extractBearerToken(req);
-      if (!token) {
+      const extracted = extractAuthToken(req);
+      if (!extracted) {
         next(new AppError(401, 'Authentication required', 'UNAUTHORIZED'));
         return;
       }
-      const user = await authService.verifyAccessToken(token);
+      const user = await authService.verifyAccessToken(extracted.token);
       req.user = user;
-      req.accessToken = token;
+      req.accessToken = extracted.token;
+      req.authSource = extracted.source;
       next();
     } catch (err) {
       next(err);
@@ -42,14 +90,15 @@ export function createAuthMiddleware(authService: AuthService) {
 
 export function createOptionalAuthMiddleware(authService: AuthService) {
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
-    const token = extractBearerToken(req);
-    if (!token) {
+    const extracted = extractAuthToken(req);
+    if (!extracted) {
       next();
       return;
     }
     try {
-      req.user = await authService.verifyAccessToken(token);
-      req.accessToken = token;
+      req.user = await authService.verifyAccessToken(extracted.token);
+      req.accessToken = extracted.token;
+      req.authSource = extracted.source;
     } catch {
       // Optional auth ignores invalid tokens and proceeds anonymously
     }

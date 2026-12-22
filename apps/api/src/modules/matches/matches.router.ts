@@ -59,6 +59,8 @@ export function createMatchesRouter(deps: MatchRouterDeps): Router {
           realFeedConfigured,
           realFeedSource: realFeed.source,
           realFeedUpdatedAt: realFeed.pubDate,
+          realFeedStale: realFeed.stale,
+          realFeedCachedAt: realFeed.cachedAt,
           showOnlyReal: true,
           source: realFeed.source,
         });
@@ -77,6 +79,8 @@ export function createMatchesRouter(deps: MatchRouterDeps): Router {
         realFeedConfigured,
         realFeedSource: realFeed.source,
         realFeedUpdatedAt: realFeed.pubDate,
+        realFeedStale: realFeed.stale,
+        realFeedCachedAt: realFeed.cachedAt,
         showOnlyReal: false,
         source: realFeed.matches.length > 0 ? realFeed.source : 'demo_simulation',
       });

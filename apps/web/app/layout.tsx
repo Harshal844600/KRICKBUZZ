@@ -30,10 +30,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={inter.variable}>
       <body className="stadium-floodlight min-h-screen bg-[#0A0A0A] font-sans text-white antialiased">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-[#FDE047] focus:px-5 focus:py-2.5 focus:text-xs focus:font-black focus:uppercase focus:tracking-wider focus:text-[#0A0A0A]"
+        >
+          Skip to main content
+        </a>
         <Providers>
           <MatchdayTicker />
           <Navbar />
-          <main className="min-h-screen">{children}</main>
+          <main id="main-content" className="min-h-screen">
+            {children}
+          </main>
           <Footer />
         </Providers>
       </body>

@@ -65,6 +65,7 @@ export class InningsSummaryService {
 
     if (this.llm.hasLiveProvider()) {
       const res = await this.llm.generate({
+        task: 'summary',
         systemPrompt: [
           'Summarize a completed cricket innings in 2 concise sentences using ONLY the verified stats provided.',
           'Do not invent any additional scores, events, or players.',

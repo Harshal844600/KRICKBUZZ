@@ -51,6 +51,11 @@ const envSchema = z.object({
   // CORS
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
 
+  // Observability & security hardening
+  METRICS_TOKEN: z.string().optional().default(''),
+  SENTRY_DSN: z.string().optional().default(''),
+  WS_MAX_CONNECTIONS_PER_IP: z.coerce.number().int().min(1).max(1000).optional(),
+
   // Simulator
   SIMULATOR_AUTO_START: z
     .enum(['true', 'false'])
@@ -104,6 +109,9 @@ export interface AppConfig {
   cricketDataApiKey: string;
   showOnlyRealMatches: boolean;
   corsOrigins: string[];
+  metricsToken: string;
+  sentryDsn: string;
+  wsMaxConnectionsPerIp: number;
   simulatorAutoStart: boolean;
   simulatorBallIntervalMs: number;
   demoMatchMaxOvers: number;
@@ -179,6 +187,9 @@ export function loadConfig(overrides?: Partial<Record<string, string>>): AppConf
     cricketDataApiKey: parsed.CRICKETDATA_API_KEY,
     showOnlyRealMatches: parsed.SHOW_ONLY_REAL_MATCHES,
     corsOrigins,
+    metricsToken: parsed.METRICS_TOKEN,
+    sentryDsn: parsed.SENTRY_DSN,
+    wsMaxConnectionsPerIp: parsed.WS_MAX_CONNECTIONS_PER_IP ?? (isProd ? 25 : 100),
     simulatorAutoStart: parsed.SIMULATOR_AUTO_START,
     simulatorBallIntervalMs: parsed.SIMULATOR_BALL_INTERVAL_MS,
     demoMatchMaxOvers: parsed.DEMO_MATCH_MAX_OVERS,

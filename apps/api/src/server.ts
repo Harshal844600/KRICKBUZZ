@@ -10,6 +10,7 @@ async function main(): Promise<void> {
   const db = await createDatabaseClient(config);
   const built = buildApplication(config, db);
   await built.redis.connect();
+  built.commentaryService.startRecoverySweep();
 
   await new Promise<void>((resolve) => {
     built.server.listen(config.port, '0.0.0.0', () => {

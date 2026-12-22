@@ -81,6 +81,7 @@ export class ModerationService {
     // 2. Use AI moderation provider when configured
     if (this.llm.hasLiveProvider()) {
       const llmRes = await this.llm.generate({
+        task: 'moderation',
         systemPrompt: [
           'You are a strict safety classifier for a live cricket fan chat.',
           'Allow enthusiastic, harmless cricket banter (e.g., "What a shot!", "Bumrah destroyed the stumps!", "Beat them!").',

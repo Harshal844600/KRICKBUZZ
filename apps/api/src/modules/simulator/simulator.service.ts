@@ -17,6 +17,7 @@ import type { LeaderboardService } from '../leaderboard/leaderboard.service.js';
 import type { CommentaryService } from '../ai/commentary.service.js';
 import type { InningsSummaryService } from '../ai/summary.service.js';
 import { logger } from '../../config/logger.js';
+import { metrics } from '../../config/metrics.js';
 import { AppError } from '../../middleware/errors.js';
 
 const LEASE_TTL_MS = 15_000;
@@ -245,6 +246,7 @@ export class SimulatorService {
    * Safe to invoke manually by admin tests or automatically on timer interval.
    */
   async stepOnce(matchId: string): Promise<BallEvent | null> {
+    const stepStartedAt = Date.now();
     interface TxOutput {
       ballEvent: BallEvent;
       ballId: string;
@@ -544,6 +546,8 @@ export class SimulatorService {
       scoreboard: output.scoreboard,
       timestamp: new Date().toISOString(),
     });
+    metrics.ballsPublishedTotal.inc({ matchId });
+    metrics.ballPublishDurationMs.observe(Date.now() - stepStartedAt, { matchId });
 
     // Queue asynchronous AI commentary (non-blocking)
     this.commentaryService.enqueue({

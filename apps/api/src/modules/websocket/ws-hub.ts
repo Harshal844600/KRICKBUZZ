@@ -5,10 +5,12 @@ import type { AppConfig } from '../../config/env.js';
 import type { MatchesRepository } from '../matches/matches.repository.js';
 import type { RedisBusService } from '../../redis/client.js';
 import { logger } from '../../config/logger.js';
+import { metrics } from '../../config/metrics.js';
 
 interface ClientSession {
   ws: WebSocket;
   matchId: string;
+  ip: string;
   state: 'replaying' | 'live';
   buffer: ServerWsEvent[];
   lastSentSeq: number;
@@ -31,6 +33,7 @@ const HEARTBEAT_INTERVAL_MS = 25_000;
 export class WebSocketHub {
   private wss: WebSocketServer;
   private sessionsByMatch = new Map<string, Set<ClientSession>>();
+  private connectionsByIp = new Map<string, number>();
   private heartbeatTimer: NodeJS.Timeout | null = null;
   private totalClients = 0;
 
@@ -116,13 +119,29 @@ export class WebSocketHub {
         : null;
 
     if (!/^[a-zA-Z0-9_-]{1,64}$/.test(matchId)) {
+      metrics.wsConnectionsRejectedTotal.inc({ reason: 'invalid_match_id' });
       ws.close(1008, 'Invalid matchId');
       return;
     }
 
+    const fwd = req.headers['x-forwarded-for'];
+    const ip =
+      (typeof fwd === 'string' ? fwd.split(',')[0]?.trim() : undefined) ||
+      req.socket.remoteAddress ||
+      'unknown';
+    const currentIpCount = this.connectionsByIp.get(ip) ?? 0;
+    if (currentIpCount >= this.config.wsMaxConnectionsPerIp) {
+      metrics.wsConnectionsRejectedTotal.inc({ reason: 'ip_cap' });
+      ws.close(1013, 'Too many concurrent connections from this IP');
+      return;
+    }
+    this.connectionsByIp.set(ip, currentIpCount + 1);
+    metrics.wsConnectionsTotal.inc();
+
     const session: ClientSession = {
       ws,
       matchId,
+      ip,
       state: 'replaying',
       buffer: [],
       lastSentSeq: sinceSeq ?? 0,
@@ -146,13 +165,22 @@ export class WebSocketHub {
       this.handleClientMessage(session, data);
     });
 
+    let cleaned = false;
     const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
       const group = this.sessionsByMatch.get(matchId);
       if (group && group.delete(session)) {
         this.totalClients = Math.max(0, this.totalClients - 1);
         if (group.size === 0) {
           this.sessionsByMatch.delete(matchId);
         }
+      }
+      const nextIpCount = (this.connectionsByIp.get(ip) ?? 1) - 1;
+      if (nextIpCount <= 0) {
+        this.connectionsByIp.delete(ip);
+      } else {
+        this.connectionsByIp.set(ip, nextIpCount);
       }
       if (session.unsubscribe) {
         void session.unsubscribe();

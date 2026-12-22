@@ -19,6 +19,7 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "fast-xml-parser": "^5.12.1",
     "helmet": "^8.0.0",
     "ioredis": "^5.4.2",
     "jose": "^5.9.6",

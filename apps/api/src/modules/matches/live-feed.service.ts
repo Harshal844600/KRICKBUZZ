@@ -1,6 +1,9 @@
+import { XMLParser } from 'fast-xml-parser';
+import { z } from 'zod';
 import type { MatchListItem } from '@krikbuzz/shared';
 import type { AppConfig } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
+import { metrics } from '../../config/metrics.js';
 
 interface CricApiMatch {
   id: string;
@@ -90,6 +93,18 @@ const TEAM_COLORS: Record<string, string> = {
   ST: '#22C55E',
 };
 
+const rssItemSchema = z.object({
+  title: z.string().min(3).max(300),
+  link: z.string().optional(),
+});
+
+const safeXmlParser = new XMLParser({
+  ignoreAttributes: true,
+  parseTagValue: false,
+  processEntities: false,
+  trimValues: true,
+});
+
 function decodeXmlEntities(str: string): string {
   return str
     .replace(/&amp;/g, '&')
@@ -98,6 +113,26 @@ function decodeXmlEntities(str: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .trim();
+}
+
+function sanitizeExternalCricketUrl(raw?: string): string | null {
+  if (!raw) return null;
+  const decoded = decodeXmlEntities(raw).replace(/^http:\/\//i, 'https://');
+  try {
+    const parsed = new URL(decoded);
+    if (parsed.protocol !== 'https:') return null;
+    if (
+      parsed.hostname !== 'www.espncricinfo.com' &&
+      parsed.hostname !== 'espncricinfo.com' &&
+      parsed.hostname !== 'static.cricinfo.com' &&
+      !parsed.hostname.endsWith('.espncricinfo.com')
+    ) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
 }
 
 function makeShortCode(teamName: string): string {
@@ -152,25 +187,47 @@ function splitTeamAndScore(segment: string): { team: string; score: string | nul
   return { team: trimmed, score: null, batting: false };
 }
 
-function parseRssMatches(xml: string): { matches: MatchListItem[]; pubDate: string | null } {
-  const pubMatch = xml.match(/<pubDate>([^<]+)<\/pubDate>/i);
-  const pubDate = pubMatch ? new Date(pubMatch[1]!.trim()).toISOString() : null;
+export function parseRssMatches(xml: string): { matches: MatchListItem[]; pubDate: string | null } {
+  if (!xml || xml.length > 2_000_000 || /<!DOCTYPE|<!ENTITY/i.test(xml)) {
+    return { matches: [], pubDate: null };
+  }
+
+  let parsedDoc: {
+    rss?: {
+      channel?: {
+        pubDate?: string;
+        item?: unknown;
+      };
+    };
+  };
+  try {
+    parsedDoc = safeXmlParser.parse(xml) as typeof parsedDoc;
+  } catch {
+    return { matches: [], pubDate: null };
+  }
+
+  const channel = parsedDoc?.rss?.channel;
+  if (!channel) return { matches: [], pubDate: null };
+
+  const rawPubDate = typeof channel.pubDate === 'string' ? Date.parse(channel.pubDate.trim()) : NaN;
+  const pubDate = Number.isFinite(rawPubDate) ? new Date(rawPubDate).toISOString() : null;
+
+  const rawItems = Array.isArray(channel.item)
+    ? channel.item
+    : channel.item
+      ? [channel.item]
+      : [];
 
   const items: MatchListItem[] = [];
-  const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
-  let m: RegExpExecArray | null;
+  for (const entry of rawItems.slice(0, 60)) {
+    const validated = rssItemSchema.safeParse(entry);
+    if (!validated.success) continue;
 
-  while ((m = itemRegex.exec(xml)) !== null) {
-    const block = m[1]!;
-    const titleRaw = block.match(/<title>([\s\S]*?)<\/title>/i)?.[1];
-    const linkRaw = block.match(/<link>([\s\S]*?)<\/link>/i)?.[1];
-    if (!titleRaw) continue;
-
-    const title = decodeXmlEntities(titleRaw);
-    const link = linkRaw
-      ? decodeXmlEntities(linkRaw).replace(/^http:\/\//i, 'https://')
-      : null;
-    const matchIdNum = link?.match(/match\/(\d+)\.html/i)?.[1] ?? title.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+    const title = decodeXmlEntities(validated.data.title);
+    const link = sanitizeExternalCricketUrl(validated.data.link);
+    const matchIdNum =
+      link?.match(/match\/(\d+)\.html/i)?.[1] ??
+      title.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
 
     const parts = title.split(/\s+v\s+/i);
     if (parts.length !== 2) continue;
@@ -236,8 +293,8 @@ function parseRssMatches(xml: string): { matches: MatchListItem[]; pubDate: stri
  *    so the application ALWAYS displays genuine live matches happening right now instead of only demo data!
  */
 export class LiveCricketFeedService {
-  private cricApiCache: { expiresAt: number; matches: MatchListItem[] } | null = null;
-  private rssCache: { expiresAt: number; matches: MatchListItem[]; pubDate: string | null } | null = null;
+  private cricApiCache: { expiresAt: number; cachedAt: string; matches: MatchListItem[] } | null = null;
+  private rssCache: { expiresAt: number; cachedAt: string; matches: MatchListItem[]; pubDate: string | null } | null = null;
   private squadCache = new Map<string, { expiresAt: number; squads: LiveFeedSquad[] }>();
   private scorecardCache = new Map<string, { expiresAt: number; scorecard: LiveFeedScorecard }>();
 
@@ -255,25 +312,50 @@ export class LiveCricketFeedService {
     matches: MatchListItem[];
     source: 'cricketdata_api' | 'espncricinfo_rss' | 'none';
     pubDate: string | null;
+    stale: boolean;
+    cachedAt: string | null;
   }> {
     if (this.config.cricketDataApiKey) {
-      const apiMatches = await this.fetchFromCricketDataApi();
-      if (apiMatches.length > 0) {
-        return { matches: apiMatches, source: 'cricketdata_api', pubDate: new Date().toISOString() };
+      const apiRes = await this.fetchFromCricketDataApi();
+      if (apiRes.matches.length > 0) {
+        return {
+          matches: apiRes.matches,
+          source: 'cricketdata_api',
+          pubDate: apiRes.cachedAt,
+          stale: apiRes.stale,
+          cachedAt: apiRes.cachedAt,
+        };
       }
     }
 
     const rss = await this.fetchFromPublicRss();
     if (rss.matches.length > 0) {
-      return { matches: rss.matches, source: 'espncricinfo_rss', pubDate: rss.pubDate };
+      return {
+        matches: rss.matches,
+        source: 'espncricinfo_rss',
+        pubDate: rss.pubDate,
+        stale: rss.stale,
+        cachedAt: rss.cachedAt,
+      };
     }
-    return { matches: [], source: 'none', pubDate: null };
+    return { matches: [], source: 'none', pubDate: null, stale: false, cachedAt: null };
   }
 
-  private async fetchFromPublicRss(): Promise<{ matches: MatchListItem[]; pubDate: string | null }> {
+  private async fetchFromPublicRss(): Promise<{
+    matches: MatchListItem[];
+    pubDate: string | null;
+    stale: boolean;
+    cachedAt: string | null;
+  }> {
     const now = Date.now();
     if (this.rssCache && this.rssCache.expiresAt > now) {
-      return { matches: this.rssCache.matches, pubDate: this.rssCache.pubDate };
+      metrics.liveFeedCacheTotal.inc({ source: 'espncricinfo_rss', result: 'hit' });
+      return {
+        matches: this.rssCache.matches,
+        pubDate: this.rssCache.pubDate,
+        stale: false,
+        cachedAt: this.rssCache.cachedAt,
+      };
     }
 
     const controller = new AbortController();
@@ -285,35 +367,55 @@ export class LiveCricketFeedService {
       });
       if (!res.ok) {
         logger.warn('ESPNcricinfo RSS returned non-200', { scope: 'live-feed', status: res.status });
+        metrics.liveFeedCacheTotal.inc({ source: 'espncricinfo_rss', result: this.rssCache ? 'stale' : 'miss' });
         return this.rssCache
-          ? { matches: this.rssCache.matches, pubDate: this.rssCache.pubDate }
-          : { matches: [], pubDate: null };
+          ? {
+              matches: this.rssCache.matches,
+              pubDate: this.rssCache.pubDate,
+              stale: true,
+              cachedAt: this.rssCache.cachedAt,
+            }
+          : { matches: [], pubDate: null, stale: false, cachedAt: null };
       }
       const xml = await res.text();
       const parsed = parseRssMatches(xml);
+      const cachedAt = new Date(now).toISOString();
       this.rssCache = {
         expiresAt: now + RSS_TTL_MS,
+        cachedAt,
         matches: parsed.matches,
         pubDate: parsed.pubDate,
       };
-      return parsed;
+      metrics.liveFeedCacheTotal.inc({ source: 'espncricinfo_rss', result: 'miss' });
+      return { ...parsed, stale: false, cachedAt };
     } catch (err) {
       logger.warn('Failed to read ESPNcricinfo public RSS feed', {
         scope: 'live-feed',
         error: err instanceof Error ? err.message : String(err),
       });
+      metrics.liveFeedCacheTotal.inc({ source: 'espncricinfo_rss', result: this.rssCache ? 'stale' : 'miss' });
       return this.rssCache
-        ? { matches: this.rssCache.matches, pubDate: this.rssCache.pubDate }
-        : { matches: [], pubDate: null };
+        ? {
+            matches: this.rssCache.matches,
+            pubDate: this.rssCache.pubDate,
+            stale: true,
+            cachedAt: this.rssCache.cachedAt,
+          }
+        : { matches: [], pubDate: null, stale: false, cachedAt: null };
     } finally {
       clearTimeout(timer);
     }
   }
 
-  private async fetchFromCricketDataApi(): Promise<MatchListItem[]> {
+  private async fetchFromCricketDataApi(): Promise<{
+    matches: MatchListItem[];
+    stale: boolean;
+    cachedAt: string | null;
+  }> {
     const now = Date.now();
     if (this.cricApiCache && this.cricApiCache.expiresAt > now) {
-      return this.cricApiCache.matches;
+      metrics.liveFeedCacheTotal.inc({ source: 'cricketdata_api', result: 'hit' });
+      return { matches: this.cricApiCache.matches, stale: false, cachedAt: this.cricApiCache.cachedAt };
     }
 
     const url = `https://api.cricapi.com/v1/currentMatches?apikey=${encodeURIComponent(this.config.cricketDataApiKey)}&offset=0`;
@@ -323,14 +425,20 @@ export class LiveCricketFeedService {
     try {
       const res = await fetch(url, { signal: controller.signal });
       if (!res.ok) {
-        return this.cricApiCache?.matches ?? [];
+        metrics.liveFeedCacheTotal.inc({ source: 'cricketdata_api', result: this.cricApiCache ? 'stale' : 'miss' });
+        return this.cricApiCache
+          ? { matches: this.cricApiCache.matches, stale: true, cachedAt: this.cricApiCache.cachedAt }
+          : { matches: [], stale: false, cachedAt: null };
       }
       const json = (await res.json()) as {
         status?: string;
         data?: CricApiMatch[];
       };
       if (json.status !== 'success' || !Array.isArray(json.data)) {
-        return this.cricApiCache?.matches ?? [];
+        metrics.liveFeedCacheTotal.inc({ source: 'cricketdata_api', result: this.cricApiCache ? 'stale' : 'miss' });
+        return this.cricApiCache
+          ? { matches: this.cricApiCache.matches, stale: true, cachedAt: this.cricApiCache.cachedAt }
+          : { matches: [], stale: false, cachedAt: null };
       }
 
       const mapped: MatchListItem[] = json.data
@@ -380,10 +488,15 @@ export class LiveCricketFeedService {
           };
         });
 
-      this.cricApiCache = { expiresAt: now + 30_000, matches: mapped };
-      return mapped;
+      const cachedAt = new Date(now).toISOString();
+      this.cricApiCache = { expiresAt: now + 30_000, cachedAt, matches: mapped };
+      metrics.liveFeedCacheTotal.inc({ source: 'cricketdata_api', result: 'miss' });
+      return { matches: mapped, stale: false, cachedAt };
     } catch {
-      return this.cricApiCache?.matches ?? [];
+      metrics.liveFeedCacheTotal.inc({ source: 'cricketdata_api', result: this.cricApiCache ? 'stale' : 'miss' });
+      return this.cricApiCache
+        ? { matches: this.cricApiCache.matches, stale: true, cachedAt: this.cricApiCache.cachedAt }
+        : { matches: [], stale: false, cachedAt: null };
     } finally {
       clearTimeout(timer);
     }

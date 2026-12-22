@@ -292,8 +292,8 @@ API_URL=http://127.0.0.1:4000 WS_URL=ws://127.0.0.1:4000/ws CLIENTS=50 BALLS=5 n
 | Suite | Result |
 | --- | --- |
 | `@krikbuzz/shared` unit tests (Vitest) | **10 / 10 passed** (scoring rules, extras, run-outs, maidens, strike rotation, chase, prediction buckets, simulator invariants) |
-| `@krikbuzz/api` integration tests (Vitest + Supertest + PGlite running repo SQL) | **8 / 8 passed** (health, auth/RBAC/role-escalation guard, predictions/duplicate-`409`/lock-`409`, WS replay-to-live ordering, grounded Ask AI + prompt injection, moderation `422` + `5/10s` RL `429`, admin telemetry) |
-| 50-client concurrent WS load test (`tests/load/ws-load-test.mjs`, local loopback) | **50 / 50 connected (100%)**, **250 / 250 ball events**, **0 duplicates**, **0 sequence gaps**, **replay verified**, **P50: 9 ms · P95: 18 ms · P99: 18 ms**, client heap delta **6.29 MB** |
+| `@krikbuzz/api` integration & hardening tests (Vitest + Supertest + PGlite running repo SQL) | **21 / 21 passed** (8 integration + 13 hardening: health, auth/RBAC/role-escalation guard, HttpOnly cookies & CSRF guard, predictions/duplicate-`409`/lock-`409`, WS replay-to-live ordering, dual-instance lease mutex, Cycle 1→2 rollover with monotonic `seq`, commentary recovery sweep, `429` cooldown gating, Ask AI hallucination & prompt-injection guards, moderation `422` + `5/10s` RL `429`, RSS `fast-xml-parser` XXE/URL allowlist, Prometheus `/metrics`) |
+| 50-client concurrent WS load test (`tests/load/ws-load-test.mjs`, local loopback) | **50 / 50 connected (100%)**, **200 / 200 ball events**, **0 duplicates**, **0 sequence gaps**, **replay verified**, **P50: 7 ms · P95: 9 ms · P99: 9 ms**, client heap delta **3.17 MB** |
 | `@krikbuzz/web` strict TypeScript, ESLint & Next.js build | **0 errors, 0 warnings** (`16 / 16` static routes + dynamic `/matches/[id]` + Middleware `96.5 kB`) |
 | Live Groq verification (`openai/gpt-oss-20b`) | Verified live `generated / groq` ball commentary & grounded Ask the Match responses |
 | Live ESPNcricinfo RSS verification | Verified real live matches & score updates (`source: espncricinfo_rss`) |
@@ -302,7 +302,10 @@ API_URL=http://127.0.0.1:4000 WS_URL=ws://127.0.0.1:4000/ws CLIENTS=50 BALLS=5 n
 
 ## Security Highlights
 
-- Server-side token & RBAC verification (never trusts client-supplied `userId` or `role`).
+- Server-side token & RBAC verification (Bearer JWT **or** `HttpOnly; SameSite=Lax; Secure` session cookies + CSRF origin guard for cookie mutations; never trusts client-supplied `userId` or `role`).
+- Per-IP rate limiting across global API, auth brute-force (`/api/auth/*`), Ask AI quota (`/api/matches/:id/ask`), chat (`5/10s`), and WebSocket connection caps (`WS_MAX_CONNECTIONS_PER_IP`).
+- Hardened RSS parsing (`fast-xml-parser` with `DOCTYPE`/`ENTITY` rejection, Zod schema validation, and `https://*.espncricinfo.com` URL allowlist).
+- Prometheus `/metrics` endpoint (timing-safe `METRICS_TOKEN` protection in production), optional `SENTRY_DSN` error reporting hook, and durable AI commentary recovery sweep with HTTP `429` cooldown gating.
 - Supabase Row Level Security (`002_rls_policies.sql`) across all public tables + `trg_prevent_role_escalation` trigger.
 - Parameterized SQL queries, Zod payload validation, XSS chat sanitization, Helmet headers, strict production `CORS_ORIGINS`, WebSocket `Origin` check, `100kb` JSON body limit, request-ID correlation, and log secret redaction.
 - Hard startup guard refusing `ALLOW_LOCAL_DEV_AUTH` and `ALLOW_LOCAL_PGLITE` in `NODE_ENV=production`.
@@ -345,6 +348,8 @@ Follow [infrastructure/deployment/DEPLOYMENT.md](infrastructure/deployment/DEPLO
 
 - [Architecture Guide](docs/ARCHITECTURE.md)
 - [REST & WebSocket API Reference](docs/API.md)
+- [OpenAPI 3.1 Specification](docs/openapi.yaml)
+- [Operations & Incident Runbook](docs/RUNBOOK.md)
 - [Scalability Strategy (100k Concurrent Fans)](docs/SCALABILITY.md)
 - [Security Architecture](docs/SECURITY.md)
 - [Deployment Guide](infrastructure/deployment/DEPLOYMENT.md)

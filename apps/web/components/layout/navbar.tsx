@@ -383,26 +383,26 @@ export function Navbar() {
         </div>
       </header>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Bottom Navigation — comfortable 52px+ WCAG touch targets with horizontal scroll */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-white/15 bg-[#0A0A0A]/94 px-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 overflow-x-auto border-t border-white/15 bg-[#0A0A0A]/94 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
       >
-        <ul className="grid grid-cols-8 gap-0.5 py-1.5">
+        <ul className="mx-auto flex w-max min-w-full justify-between gap-1 py-1.5">
           {MOBILE_ITEMS.map(({ href, label, icon: Icon }) => {
             const active = isActive(href);
             return (
-              <li key={href}>
+              <li key={href} className="shrink-0">
                 <Link
                   href={href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[9px] font-bold uppercase tracking-wide transition',
+                    'flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE047]',
                     active ? 'bg-[#FDE047] text-[#0A0A0A]' : 'text-[#A3A3A3] hover:text-white',
                   )}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{label}</span>
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="whitespace-nowrap">{label}</span>
                 </Link>
               </li>
             );

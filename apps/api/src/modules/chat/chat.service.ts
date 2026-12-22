@@ -9,6 +9,7 @@ import type { RedisBusService } from '../../redis/client.js';
 import type { ModerationService } from '../moderation/moderation.service.js';
 import { sanitizeChatText } from '../moderation/moderation.service.js';
 import { AppError } from '../../middleware/errors.js';
+import { metrics } from '../../config/metrics.js';
 
 export class ChatService {
   constructor(
@@ -74,6 +75,7 @@ export class ChatService {
       CHAT_RATE_LIMIT_WINDOW_MS,
     );
     if (!rl.allowed) {
+      metrics.rateLimitHitsTotal.inc({ scope: 'chat' });
       throw new AppError(
         429,
         `Rate limit exceeded. Max ${CHAT_RATE_LIMIT_MAX_MESSAGES} messages per 10 seconds.`,
@@ -91,6 +93,7 @@ export class ChatService {
     // 4. AI + deterministic safety moderation
     const decision = await this.moderation.checkMessage(cleanText);
     if (!decision.allowed) {
+      metrics.moderationTotal.inc({ outcome: 'rejected' });
       await this.db.query(
         `INSERT INTO public.chat_messages (match_id, user_id, text, moderation_status, moderation_reason)
          VALUES ($1, $2, $3, 'rejected', $4)`,
@@ -115,6 +118,7 @@ export class ChatService {
     }
 
     // 5. Persist approved message
+    metrics.moderationTotal.inc({ outcome: 'approved' });
     const inserted = await this.db.query<{
       id: string;
       created_at: Date | string;

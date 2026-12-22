@@ -7,10 +7,21 @@ import {
 } from '@krikbuzz/shared';
 import type { AuthService } from './auth.service.js';
 import type { DatabaseClient } from '../../db/client.js';
+import type { AppConfig } from '../../config/env.js';
 import { asyncHandler, AppError } from '../../middleware/errors.js';
-import { createAuthMiddleware } from '../../middleware/auth.js';
+import { createAuthMiddleware, extractAuthToken } from '../../middleware/auth.js';
+import {
+  clearAuthCookies,
+  parseCookies,
+  REFRESH_COOKIE_NAME,
+  setAuthCookies,
+} from '../../middleware/cookies.js';
 
-export function createAuthRouter(authService: AuthService, db: DatabaseClient): Router {
+export function createAuthRouter(
+  authService: AuthService,
+  db: DatabaseClient,
+  config: AppConfig,
+): Router {
   const router = Router();
   const requireAuth = createAuthMiddleware(authService);
 
@@ -19,6 +30,7 @@ export function createAuthRouter(authService: AuthService, db: DatabaseClient): 
     asyncHandler(async (req, res) => {
       const parsed = signupSchema.parse(req.body);
       const result = await authService.signup(parsed);
+      setAuthCookies(res, config, result);
       res.status(201).json(result);
     }),
   );
@@ -28,6 +40,7 @@ export function createAuthRouter(authService: AuthService, db: DatabaseClient): 
     asyncHandler(async (req, res) => {
       const parsed = loginSchema.parse(req.body);
       const result = await authService.login(parsed);
+      setAuthCookies(res, config, result);
       res.status(200).json(result);
     }),
   );
@@ -35,8 +48,14 @@ export function createAuthRouter(authService: AuthService, db: DatabaseClient): 
   router.post(
     '/refresh',
     asyncHandler(async (req, res) => {
-      const parsed = refreshSessionSchema.parse(req.body);
+      const cookieRefresh = parseCookies(req)[REFRESH_COOKIE_NAME];
+      const rawToken =
+        typeof req.body?.refreshToken === 'string' && req.body.refreshToken.trim()
+          ? req.body.refreshToken
+          : cookieRefresh;
+      const parsed = refreshSessionSchema.parse({ refreshToken: rawToken });
       const result = await authService.refresh(parsed.refreshToken);
+      setAuthCookies(res, config, result);
       res.status(200).json(result);
     }),
   );
@@ -44,9 +63,9 @@ export function createAuthRouter(authService: AuthService, db: DatabaseClient): 
   router.post(
     '/logout',
     asyncHandler(async (req, res) => {
-      const authHeader = req.header('authorization');
-      const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined;
-      await authService.logout(token);
+      const extracted = extractAuthToken(req);
+      await authService.logout(extracted?.token);
+      clearAuthCookies(res, config);
       res.status(200).json({ ok: true });
     }),
   );
