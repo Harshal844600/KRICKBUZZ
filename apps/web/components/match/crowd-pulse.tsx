@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Volume2, VolumeX, Zap, Drum } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useUiStore } from '@/stores/ui-store';
 import {
   playAppealTone,
   playBatCrack,
@@ -44,7 +45,8 @@ export function CrowdPulseBar({ className }: { className?: string }) {
     dhol: 0,
   });
   const [bursts, setBursts] = useState<Burst[]>([]);
-  const [soundOn, setSoundOn] = useState(false);
+  const soundOn = useUiStore((s) => s.soundEnabled);
+  const toggleSound = useUiStore((s) => s.toggleSound);
 
   function trigger(key: ReactionKey, label: string, color: string) {
     setCounts((prev) => ({ ...prev, [key]: prev[key] + 1 }));
@@ -161,10 +163,10 @@ export function CrowdPulseBar({ className }: { className?: string }) {
 
         <button
           type="button"
-          onClick={() => setSoundOn((v) => !v)}
+          onClick={toggleSound}
           aria-pressed={soundOn}
           aria-label={soundOn ? 'Mute cricket sound effects' : 'Enable cricket sound effects'}
-          title={soundOn ? 'Cricket SFX On' : 'Enable Cricket SFX (bat crack & stumps)'}
+          title={soundOn ? 'Cricket SFX On (synced with live celebrations)' : 'Enable Cricket SFX (bat crack, stumps & dhol)'}
           className={cn(
             'inline-flex h-8 w-8 items-center justify-center rounded-full border transition',
             soundOn

@@ -11,6 +11,10 @@ import { ScorecardView } from './scorecard-view';
 import { AnalyticsCharts } from './analytics-charts';
 import { PitchTracker } from './pitch-tracker';
 import { CrowdPulseBar } from './crowd-pulse';
+import { MomentCelebration } from './moment-celebration';
+import { OverTimeline } from './over-timeline';
+import { PlayerSpotlight } from './player-spotlight';
+import { ShareScorecardButton } from './match-snapshot';
 import { PredictionPanel } from '@/components/predictions/prediction-panel';
 import { LeaderboardView } from '@/components/leaderboard/leaderboard-view';
 import { FanChat } from '@/components/chat/fan-chat';
@@ -51,6 +55,8 @@ export function LiveMatchCentre({ matchId }: { matchId: string }) {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 pb-28 pt-28 md:px-6 md:pt-36">
+      <MomentCelebration latestLiveBall={bucket.latestLiveBall} />
+
       <Scoreboard
         scoreboard={bucket.scoreboard}
         recentBalls={bucket.balls}
@@ -61,7 +67,13 @@ export function LiveMatchCentre({ matchId }: { matchId: string }) {
       {/* Interactive Cricket Reactions & Audio Toggle */}
       <CrowdPulseBar />
 
-      {/* Tab Navigation */}
+      {/* Orange Cap / Purple Cap / Live Partnership Spotlight */}
+      <PlayerSpotlight scoreboard={bucket.scoreboard} />
+
+      {/* Over-by-Over Winning Bucket Story Strip */}
+      <OverTimeline scoreboard={bucket.scoreboard} />
+
+      {/* Tab Navigation + Shareable Scorecard Poster */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           role="tablist"
@@ -91,14 +103,17 @@ export function LiveMatchCentre({ matchId }: { matchId: string }) {
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMobileChatOpen((v) => !v)}
-          className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-white lg:hidden"
-        >
-          <MessageSquare className="h-3.5 w-3.5 text-[#FDE047]" />
-          <span>{mobileChatOpen ? 'Hide Chat' : 'Fan Chat'}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <ShareScorecardButton scoreboard={bucket.scoreboard} />
+          <button
+            type="button"
+            onClick={() => setMobileChatOpen((v) => !v)}
+            className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-white lg:hidden"
+          >
+            <MessageSquare className="h-3.5 w-3.5 text-[#FDE047]" />
+            <span>{mobileChatOpen ? 'Hide Chat' : 'Fan Chat'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Main Content + Sticky Fan Chat Sidebar */}

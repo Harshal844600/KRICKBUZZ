@@ -12,9 +12,11 @@ import {
   User,
   ShieldCheck,
   Zap,
+  Search,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
+import { useUiStore } from '@/stores/ui-store';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Home', icon: Home },
@@ -28,6 +30,7 @@ const NAV_ITEMS = [
 export function Navbar() {
   const pathname = usePathname();
   const user = useAuthStore((s) => s.user);
+  const setCommandOpen = useUiStore((s) => s.setCommandOpen);
   const isHeroPage = pathname === '/';
 
   const isActive = (href: string) => {
@@ -106,6 +109,15 @@ export function Navbar() {
           </ul>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Open quick command palette"
+              className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white/75 transition hover:border-[#FDE047]/60 hover:text-white xl:inline-flex"
+            >
+              <Search className="h-3 w-3 text-[#FDE047]" />
+              <span>Ctrl K</span>
+            </button>
             {user ? (
               <Link
                 href="/profile"

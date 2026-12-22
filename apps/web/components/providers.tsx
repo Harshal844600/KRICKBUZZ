@@ -6,6 +6,7 @@ import { MotionConfig } from 'framer-motion';
 import { useAuthStore } from '@/stores/auth-store';
 import { Toaster } from '@/components/ui/toaster';
 import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register';
+import { CommandPalette } from '@/components/layout/command-palette';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -34,6 +35,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <MotionConfig reducedMotion="user">
         <ServiceWorkerRegister />
+        <CommandPalette />
         {children}
         <Toaster />
       </MotionConfig>

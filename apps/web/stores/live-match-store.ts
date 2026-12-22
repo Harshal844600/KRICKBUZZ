@@ -21,6 +21,7 @@ export type ConnectionState =
 interface MatchLiveBucket {
   scoreboard: MatchScoreboard | null;
   balls: BallEvent[];
+  latestLiveBall: BallEvent | null;
   seenSeqs: Record<number, true>;
   lastSeq: number;
   commentaryBySeq: Record<number, CommentaryItem>;
@@ -36,6 +37,7 @@ interface MatchLiveBucket {
 const emptyBucket = (): MatchLiveBucket => ({
   scoreboard: null,
   balls: [],
+  latestLiveBall: null,
   seenSeqs: {},
   lastSeq: 0,
   commentaryBySeq: {},
@@ -154,12 +156,14 @@ export const useLiveMatchStore = create<LiveMatchStore>((set) => ({
       if (prev.seenSeqs[ball.seq]) return s;
       const seenSeqs = { ...prev.seenSeqs, [ball.seq]: true as const };
       const balls = [ball, ...prev.balls].sort((a, b) => b.seq - a.seq).slice(0, 60);
+      const isFreshLive = !ball.replayed && prev.connectionState === 'live';
       return {
         matches: {
           ...s.matches,
           [matchId]: {
             ...prev,
             balls,
+            latestLiveBall: isFreshLive ? ball : prev.latestLiveBall,
             seenSeqs,
             lastSeq: Math.max(prev.lastSeq, ball.seq),
             lastUpdatedAt: new Date().toISOString(),
