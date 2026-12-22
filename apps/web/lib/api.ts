@@ -96,7 +96,22 @@ export const api = {
     }),
 
   // Matches
-  listMatches: () => apiFetch<{ matches: MatchListItem[] }>('/api/matches'),
+  listMatches: () =>
+    apiFetch<{
+      matches: MatchListItem[];
+      realFeedConfigured?: boolean;
+      showOnlyReal?: boolean;
+      source?: 'real_api' | 'hybrid' | 'demo_simulation';
+    }>('/api/matches'),
+
+  getRealSquad: (cricApiId: string) =>
+    apiFetch<{
+      squads: Array<{
+        teamName: string;
+        shortName: string;
+        players: Array<{ id: string; name: string; role: string }>;
+      }>;
+    }>(`/api/matches/real/${encodeURIComponent(cricApiId)}/squad`),
 
   getMatch: (matchId: string) =>
     apiFetch<{

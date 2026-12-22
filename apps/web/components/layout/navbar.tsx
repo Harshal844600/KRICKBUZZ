@@ -14,6 +14,7 @@ import {
   Zap,
   Search,
   Gamepad2,
+  MessageSquare,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
@@ -22,6 +23,7 @@ import { useUiStore } from '@/stores/ui-store';
 const NAV_ITEMS = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/live', label: 'Live', icon: Radio },
+  { href: '/chat', label: 'Chat', icon: MessageSquare },
   { href: '/play', label: 'Play', icon: Gamepad2 },
   { href: '/predictions', label: 'Predictions', icon: Target },
   { href: '/leaderboard', label: 'Leaderboard', icon: Trophy },
@@ -193,7 +195,7 @@ export function Navbar() {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-50 border-t border-white/15 bg-[#0A0A0A]/92 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
       >
-        <ul className="grid grid-cols-7 gap-0.5 py-1.5">
+        <ul className="grid grid-cols-8 gap-0.5 py-1.5">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const active = isActive(href);
             return (
@@ -208,7 +210,15 @@ export function Navbar() {
                 >
                   <Icon className="h-4 w-4" />
                   <span className="truncate">
-                    {label === 'Leaderboard' ? 'Rank' : label === 'Predictions' ? 'Call' : label}
+                    {label === 'Leaderboard'
+                      ? 'Rank'
+                      : label === 'Predictions'
+                        ? 'Call'
+                        : label === 'Ask AI'
+                          ? 'AI'
+                          : label === 'Profile'
+                            ? 'Me'
+                            : label}
                   </span>
                 </Link>
               </li>

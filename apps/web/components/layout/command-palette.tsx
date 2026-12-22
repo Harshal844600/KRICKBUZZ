@@ -17,6 +17,7 @@ import {
   Calendar,
   X,
   Gamepad2,
+  MessageSquare,
 } from 'lucide-react';
 import { useUiStore } from '@/stores/ui-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -62,6 +63,13 @@ export function CommandPalette() {
       subtitle: 'Watch ball-by-ball WebSocket feed, Wagon Wheel & chat',
       icon: Radio,
       run: () => router.push('/live'),
+    },
+    {
+      id: 'chat',
+      label: 'Open Live Fan Chat Arena',
+      subtitle: 'Real-time moderated stadium chat with chant chips',
+      icon: MessageSquare,
+      run: () => router.push('/chat'),
     },
     {
       id: 'play',

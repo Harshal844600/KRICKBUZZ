@@ -154,6 +154,19 @@ export function LiveMatchCentre({ matchId }: { matchId: string }) {
           ) : null}
         </aside>
       </div>
+
+      {/* Floating mobile quick-chat pill */}
+      {!mobileChatOpen ? (
+        <button
+          type="button"
+          onClick={() => setMobileChatOpen(true)}
+          aria-label="Open live fan chat"
+          className="fixed bottom-20 right-4 z-40 inline-flex items-center gap-2 rounded-full border-2 border-[#0A0A0A] bg-[#FDE047] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-[#0A0A0A] shadow-cyber lg:hidden"
+        >
+          <MessageSquare className="h-4 w-4" />
+          <span>Live Chat</span>
+        </button>
+      ) : null}
     </div>
   );
 }

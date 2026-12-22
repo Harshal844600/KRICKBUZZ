@@ -26,6 +26,7 @@ export function Footer() {
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm text-[#A3A3A3]">
               <li><Link href="/live" className="hover:text-white">Live Arena (Demo)</Link></li>
+              <li><Link href="/chat" className="hover:text-white">Live Fan Chat</Link></li>
               <li><Link href="/play" className="hover:text-white">Super Over Arcade</Link></li>
               <li><Link href="/matches" className="hover:text-white">Explore Matches</Link></li>
               <li><Link href="/predictions" className="hover:text-white">Over Predictions</Link></li>

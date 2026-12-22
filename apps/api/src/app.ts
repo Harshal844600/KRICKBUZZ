@@ -10,6 +10,7 @@ import { errorHandler, notFoundHandler } from './middleware/errors.js';
 import { AuthService } from './modules/auth/auth.service.js';
 import { createAuthRouter } from './modules/auth/auth.router.js';
 import { MatchesRepository } from './modules/matches/matches.repository.js';
+import { LiveCricketFeedService } from './modules/matches/live-feed.service.js';
 import { createMatchesRouter } from './modules/matches/matches.router.js';
 import { PredictionsService } from './modules/predictions/predictions.service.js';
 import { LeaderboardService } from './modules/leaderboard/leaderboard.service.js';
@@ -53,6 +54,7 @@ export function buildApplication(
   const redis = redisOverride ?? new RedisBusService(config);
   const authService = new AuthService(db, config);
   const matchesRepo = new MatchesRepository(db);
+  const liveFeedService = new LiveCricketFeedService(config);
   const predictionsService = new PredictionsService(db);
   const leaderboardService = new LeaderboardService(db);
   const llm = new LlmService(config);
@@ -161,6 +163,7 @@ export function buildApplication(
       db,
       authService,
       matchesRepo,
+      liveFeedService,
       predictionsService,
       leaderboardService,
       chatService,

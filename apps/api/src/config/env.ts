@@ -40,6 +40,14 @@ const envSchema = z.object({
   OPENROUTER_MODEL: z.string().default('meta-llama/llama-3.1-8b-instruct:free'),
   AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(8000),
 
+  // Real Live Cricket Data API (CricketData.org / CricAPI)
+  CRICKETDATA_API_KEY: z.string().optional().default(''),
+  SHOW_ONLY_REAL_MATCHES: z
+    .enum(['true', 'false'])
+    .optional()
+    .default('false')
+    .transform((v) => v === 'true'),
+
   // CORS
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
 
@@ -93,6 +101,8 @@ export interface AppConfig {
   openrouterApiKey: string;
   openrouterModel: string;
   aiTimeoutMs: number;
+  cricketDataApiKey: string;
+  showOnlyRealMatches: boolean;
   corsOrigins: string[];
   simulatorAutoStart: boolean;
   simulatorBallIntervalMs: number;
@@ -166,6 +176,8 @@ export function loadConfig(overrides?: Partial<Record<string, string>>): AppConf
     openrouterApiKey: parsed.OPENROUTER_API_KEY,
     openrouterModel: parsed.OPENROUTER_MODEL,
     aiTimeoutMs: parsed.AI_REQUEST_TIMEOUT_MS,
+    cricketDataApiKey: parsed.CRICKETDATA_API_KEY,
+    showOnlyRealMatches: parsed.SHOW_ONLY_REAL_MATCHES,
     corsOrigins,
     simulatorAutoStart: parsed.SIMULATOR_AUTO_START,
     simulatorBallIntervalMs: parsed.SIMULATOR_BALL_INTERVAL_MS,

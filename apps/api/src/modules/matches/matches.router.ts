@@ -9,6 +9,7 @@ import {
 } from '@krikbuzz/shared';
 import type { DatabaseClient } from '../../db/client.js';
 import type { MatchesRepository } from './matches.repository.js';
+import type { LiveCricketFeedService } from './live-feed.service.js';
 import type { PredictionsService } from '../predictions/predictions.service.js';
 import type { LeaderboardService } from '../leaderboard/leaderboard.service.js';
 import type { ChatService } from '../chat/chat.service.js';
@@ -26,6 +27,7 @@ export interface MatchRouterDeps {
   db: DatabaseClient;
   authService: AuthService;
   matchesRepo: MatchesRepository;
+  liveFeedService: LiveCricketFeedService;
   predictionsService: PredictionsService;
   leaderboardService: LeaderboardService;
   chatService: ChatService;
@@ -43,12 +45,51 @@ export function createMatchesRouter(deps: MatchRouterDeps): Router {
   const requireAuth = createAuthMiddleware(deps.authService);
   const optionalAuth = createOptionalAuthMiddleware(deps.authService);
 
-  // GET /api/matches
+  // GET /api/matches (returns real live matches when CRICKETDATA_API_KEY is configured)
   router.get(
     '/',
     asyncHandler(async (_req, res) => {
-      const matches = await deps.matchesRepo.listMatches();
-      res.status(200).json({ matches });
+      const realFeedConfigured = deps.liveFeedService.isConfigured();
+      const showOnlyReal = deps.liveFeedService.shouldShowOnlyReal();
+      const realMatches = realFeedConfigured
+        ? await deps.liveFeedService.fetchCurrentRealMatches()
+        : [];
+
+      if (showOnlyReal) {
+        res.status(200).json({
+          matches: realMatches,
+          realFeedConfigured,
+          showOnlyReal: true,
+          source: 'real_api',
+        });
+        return;
+      }
+
+      const dbMatches = await deps.matchesRepo.listMatches();
+      res.status(200).json({
+        matches: [...realMatches, ...dbMatches],
+        realFeedConfigured,
+        showOnlyReal: false,
+        source: realMatches.length > 0 ? 'hybrid' : 'demo_simulation',
+      });
+    }),
+  );
+
+  // GET /api/matches/real/:cricApiId/squad — real player names for a live match
+  router.get(
+    '/real/:cricApiId/squad',
+    asyncHandler(async (req, res) => {
+      const cricApiId = paramId(req.params.cricApiId);
+      if (!deps.liveFeedService.isConfigured()) {
+        res.status(503).json({
+          error: 'CRICKETDATA_API_KEY is not configured; cannot fetch live real-match squads.',
+          code: 'LIVE_FEED_UNCONFIGURED',
+          squads: [],
+        });
+        return;
+      }
+      const squads = await deps.liveFeedService.fetchRealSquad(cricApiId);
+      res.status(200).json({ squads });
     }),
   );
 
