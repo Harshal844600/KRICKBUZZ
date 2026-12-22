@@ -80,8 +80,9 @@ export class LiveCricketFeedService {
       }
 
       const mapped: MatchListItem[] = json.data
-        .filter((m) => m.matchStarted && !m.matchEnded) // strictly matches happening right now
+        .filter((m) => !m.matchEnded) // both live matches AND upcoming scheduled fixtures
         .map((m) => {
+          const isLive = Boolean(m.matchStarted);
           const tAName = m.teamInfo?.[0]?.name ?? m.teams?.[0] ?? 'Team A';
           const tBName = m.teamInfo?.[1]?.name ?? m.teams?.[1] ?? 'Team B';
           const tAShort = (m.teamInfo?.[0]?.shortname ?? tAName.slice(0, 3)).toUpperCase();
@@ -94,8 +95,8 @@ export class LiveCricketFeedService {
             id: `real:${m.id}`,
             name: m.name,
             venue: m.venue ?? 'International Venue',
-            format: (m.matchType ?? 'LIVE').toUpperCase(),
-            status: 'live',
+            format: (m.matchType ?? 'T20').toUpperCase(),
+            status: isLive ? 'live' : 'upcoming',
             currentCycle: 1,
             maxOvers: m.matchType === 't20' ? 20 : m.matchType === 'odi' ? 50 : 90,
             lastSeq: 0,

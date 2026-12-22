@@ -128,21 +128,59 @@ SET current_innings_id = (
 )
 WHERE id = 'demo' AND current_innings_id IS NULL;
 
--- Upcoming showcase match
+-- Upcoming showcase T20 fixtures (with future kickoff timestamps for live countdowns)
 INSERT INTO public.matches (
-  id, name, venue, format, status, team_a_id, team_b_id, current_cycle, max_overs
+  id, name, venue, format, status, team_a_id, team_b_id, current_cycle, max_overs, started_at
 )
-VALUES (
-  'cc-vs-kk-2026',
-  'Chennai Chargers vs Kolkata Kings',
-  'Marina Dome, Chennai',
-  'T20 Clash',
-  'upcoming',
-  'team-cc',
-  'team-kk',
-  1,
-  20
-)
+VALUES
+  (
+    'cc-vs-kk-2026',
+    'Chennai Chargers vs Kolkata Kings',
+    'Marina Dome, Chennai',
+    'T20 Match 12',
+    'upcoming',
+    'team-cc',
+    'team-kk',
+    1,
+    20,
+    NOW() + INTERVAL '2 hours 30 minutes'
+  ),
+  (
+    'hh-vs-dd-t20',
+    'Hyderabad Hawks vs Delhi Dynamos',
+    'Deccan Arena, Hyderabad',
+    'T20 Match 13',
+    'upcoming',
+    'team-hh',
+    'team-dd',
+    1,
+    20,
+    NOW() + INTERVAL '20 hours'
+  ),
+  (
+    'bb-vs-cc-t20',
+    'Bengaluru Blaze vs Chennai Chargers',
+    'Chinnaswamy Bowl, Bengaluru',
+    'T20 Match 14',
+    'upcoming',
+    'team-bb',
+    'team-cc',
+    1,
+    20,
+    NOW() + INTERVAL '1 day 22 hours'
+  ),
+  (
+    'kk-vs-mm-t20',
+    'Kolkata Kings vs Mumbai Mavericks',
+    'Eden Nights Stadium, Kolkata',
+    'T20 Match 15',
+    'upcoming',
+    'team-kk',
+    'team-mm',
+    1,
+    20,
+    NOW() + INTERVAL '2 days 20 hours'
+  )
 ON CONFLICT (id) DO NOTHING;
 
 -- Completed showcase match with persisted historical balls
