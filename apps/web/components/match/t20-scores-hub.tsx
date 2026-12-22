@@ -14,6 +14,7 @@ import {
   Radio,
   Users,
   AlertCircle,
+  ExternalLink,
 } from 'lucide-react';
 import type { MatchListItem, MatchStatus } from '@krikbuzz/shared';
 import { api } from '@/lib/api';
@@ -78,8 +79,10 @@ function MatchCard({
   onViewSquad?: (cricApiId: string) => void;
 }) {
   const demoBucket = useLiveMatchStore((s) => (match.isDemo ? s.matches['demo'] : undefined));
-  const isReal = match.id.startsWith('real:');
-  const rawRealId = isReal ? match.id.slice(5) : null;
+  const isRealApi = match.id.startsWith('real:');
+  const isRealRss = match.id.startsWith('rss:');
+  const isReal = isRealApi || isRealRss;
+  const rawRealId = isRealApi ? match.id.slice(5) : null;
 
   const liveInn =
     match.isDemo && demoBucket?.scoreboard
@@ -143,7 +146,11 @@ function MatchCard({
               )}
               {match.status === 'live' ? (isReal ? 'REAL LIVE' : 'LIVE') : match.status}
             </Badge>
-            {match.isDemo ? <Badge variant="warning">Demo Sim</Badge> : null}
+            {match.isDemo ? (
+              <Badge variant="warning">Demo Sim</Badge>
+            ) : match.sourceLabel ? (
+              <Badge variant="glass">{match.sourceLabel}</Badge>
+            ) : null}
           </div>
           <span className="text-[10px] font-black uppercase tracking-[0.14em] text-[#A3A3A3]">
             {match.format}
@@ -208,10 +215,16 @@ function MatchCard({
             </p>
           ) : match.status === 'upcoming' ? (
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-bold text-[#BFDBFE]">{formatKickoffIST(match.startedAt)}</span>
-              {countdown ? (
+              <span className="font-bold text-[#BFDBFE]">
+                {isRealRss ? 'Scheduled · ESPNcricinfo' : formatKickoffIST(match.startedAt)}
+              </span>
+              {!isRealRss && countdown ? (
                 <span className="tabular-nums rounded-full bg-[#60A5FA]/15 px-2 py-0.5 text-[10px] font-black text-[#BFDBFE]">
                   {countdown}
+                </span>
+              ) : isRealRss ? (
+                <span className="rounded-full bg-[#22C55E]/15 px-2 py-0.5 text-[10px] font-black text-[#86EFAC]">
+                  Official Feed
                 </span>
               ) : null}
             </div>
@@ -230,12 +243,20 @@ function MatchCard({
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         {match.status === 'live' ? (
           <>
-            <Button asChild size="sm" variant="cyber">
-              <Link href={isReal ? '/matches' : `/matches/${encodeURIComponent(match.id)}`}>
-                Enter Live Arena <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-            {isReal && rawRealId && onViewSquad ? (
+            {isRealRss && match.externalUrl ? (
+              <Button asChild size="sm" variant="cyber">
+                <a href={match.externalUrl} target="_blank" rel="noopener noreferrer">
+                  Live Scorecard <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </Button>
+            ) : (
+              <Button asChild size="sm" variant="cyber">
+                <Link href={isRealApi ? '/matches' : `/matches/${encodeURIComponent(match.id)}`}>
+                  Enter Live Arena <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            )}
+            {isRealApi && rawRealId && onViewSquad ? (
               <Button size="sm" variant="glass" onClick={() => onViewSquad(rawRealId)}>
                 <Users className="h-3.5 w-3.5" /> Squads
               </Button>
@@ -262,11 +283,19 @@ function MatchCard({
               {reminded ? <BellRing className="h-3.5 w-3.5" /> : <Bell className="h-3.5 w-3.5" />}
               <span>{reminded ? 'Reminder Set' : 'Remind Me'}</span>
             </button>
-            <Button asChild size="sm" variant="glass">
-              <Link href={isReal ? '/matches' : `/matches/${encodeURIComponent(match.id)}`}>
-                Match Info <ArrowRight className="h-3 w-3" />
-              </Link>
-            </Button>
+            {isRealRss && match.externalUrl ? (
+              <Button asChild size="sm" variant="glass">
+                <a href={match.externalUrl} target="_blank" rel="noopener noreferrer">
+                  Match Page <ExternalLink className="h-3 w-3" />
+                </a>
+              </Button>
+            ) : (
+              <Button asChild size="sm" variant="glass">
+                <Link href={isRealApi ? '/matches' : `/matches/${encodeURIComponent(match.id)}`}>
+                  Match Info <ArrowRight className="h-3 w-3" />
+                </Link>
+              </Button>
+            )}
           </>
         ) : (
           <Button asChild size="sm" variant="glass" className="w-full">
@@ -338,7 +367,15 @@ export function T20ScoresHub({
   }
 
   const allMatches = data?.matches ?? [];
-  const filtered = allMatches.filter((m) =>
+  // Prefer real live matches over demo simulation when viewing the landing hub
+  const prioritized = compact
+    ? [
+        ...allMatches.filter((m) => (m.id.startsWith('rss:') || m.id.startsWith('real:')) && m.status === 'live'),
+        ...allMatches.filter((m) => (m.id.startsWith('rss:') || m.id.startsWith('real:')) && m.status === 'upcoming'),
+        ...allMatches.filter((m) => !m.id.startsWith('rss:') && !m.id.startsWith('real:')),
+      ]
+    : allMatches;
+  const filtered = prioritized.filter((m) =>
     filter === 'all' ? true : m.status === (filter as MatchStatus),
   );
   const displayList = compact ? filtered.slice(0, 6) : filtered;
@@ -383,7 +420,30 @@ export function T20ScoresHub({
         </div>
       </div>
 
-      {showSetupBanner && !isLoading && !data?.realFeedConfigured ? (
+      {showSetupBanner && !isLoading && data?.realFeedSource === 'espncricinfo_rss' ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#22C55E]/40 bg-[#22C55E]/10 px-5 py-3 text-xs text-[#86EFAC]"
+        >
+          <div className="flex items-start gap-2.5">
+            <Radio className="mt-0.5 h-4 w-4 shrink-0 animate-pulse text-[#22C55E]" />
+            <span>
+              <strong>Live Real Scores Active</strong> via official ESPNcricinfo public RSS feed
+              (auto-refreshes every 2 min). Add{' '}
+              <code className="rounded bg-black/40 px-1.5 py-0.5 text-[#FDE047]">CRICKETDATA_API_KEY</code>{' '}
+              to also unlock full real-player squads &amp; ball-by-ball details.
+            </span>
+          </div>
+          {compact ? (
+            <Link
+              href="/matches"
+              className="shrink-0 text-[11px] font-black uppercase tracking-wider text-[#FDE047] hover:underline"
+            >
+              All Real Matches →
+            </Link>
+          ) : null}
+        </div>
+      ) : showSetupBanner && !isLoading && !data?.realFeedConfigured ? (
         <div
           role="status"
           className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-5 py-3 text-xs text-[#FDE68A]"
@@ -391,9 +451,9 @@ export function T20ScoresHub({
           <div className="flex items-start gap-2.5">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F59E0B]" />
             <span>
-              Showing clearly badged <strong>Demo Sim</strong> &amp; scheduled showcase fixtures.
-              Add <code className="rounded bg-black/40 px-1.5 py-0.5 text-[#FDE047]">CRICKETDATA_API_KEY</code>{' '}
-              to <code className="rounded bg-black/40 px-1.5 py-0.5">.env</code> to stream external real-world live T20 scores &amp; official squads.
+              Showing <strong>Demo Sim</strong> &amp; showcase fixtures. Public RSS feed is temporarily
+              unreachable; add <code className="rounded bg-black/40 px-1.5 py-0.5 text-[#FDE047]">CRICKETDATA_API_KEY</code>{' '}
+              to <code className="rounded bg-black/40 px-1.5 py-0.5">.env</code> for dedicated live scores &amp; squads.
             </span>
           </div>
           {compact ? (

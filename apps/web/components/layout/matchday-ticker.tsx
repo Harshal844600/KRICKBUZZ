@@ -2,13 +2,21 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
 import { Radio, Flame, Clock } from 'lucide-react';
 import { useLiveMatchStore } from '@/stores/live-match-store';
+import { api } from '@/lib/api';
 import { formatIST, getBallHypeCallout, getMatchPhase } from '@/lib/india-cricket';
 
 export function MatchdayTicker() {
   const demo = useLiveMatchStore((s) => s.matches['demo']);
   const [istNow, setIstNow] = useState<string>('');
+
+  const { data: matchesData } = useQuery({
+    queryKey: ['matches'],
+    queryFn: () => api.listMatches(),
+    refetchInterval: 60_000,
+  });
 
   useEffect(() => {
     const update = () => setIstNow(formatIST(new Date()));
@@ -17,6 +25,9 @@ export function MatchdayTicker() {
     return () => clearInterval(id);
   }, []);
 
+  const realLive = matchesData?.matches.find(
+    (m) => (m.id.startsWith('rss:') || m.id.startsWith('real:')) && m.status === 'live',
+  );
   const sb = demo?.scoreboard;
   const activeInn =
     sb?.innings.find((i) => i.inningsNumber === sb.currentInningsNumber) ?? sb?.innings[0];
@@ -45,7 +56,19 @@ export function MatchdayTicker() {
             Matchday Live
           </Link>
 
-          {sb && activeInn ? (
+          {realLive ? (
+            <Link
+              href="/matches"
+              className="tabular-nums inline-flex items-center gap-2 text-white hover:text-[#FDE047]"
+            >
+              <span className="rounded-full bg-[#22C55E]/20 px-2 py-0.5 text-[9px] font-black text-[#86EFAC]">
+                REAL
+              </span>
+              <span className="font-black text-[#FDE047]">
+                {realLive.summaryScore ?? realLive.name}
+              </span>
+            </Link>
+          ) : sb && activeInn ? (
             <Link
               href="/live"
               className="tabular-nums inline-flex items-center gap-2 text-white hover:text-[#FDE047]"

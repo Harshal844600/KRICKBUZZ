@@ -45,32 +45,40 @@ export function createMatchesRouter(deps: MatchRouterDeps): Router {
   const requireAuth = createAuthMiddleware(deps.authService);
   const optionalAuth = createOptionalAuthMiddleware(deps.authService);
 
-  // GET /api/matches (returns real live matches when CRICKETDATA_API_KEY is configured)
+  // GET /api/matches (fetches real live matches automatically via CricketData API or official ESPNcricinfo RSS)
   router.get(
     '/',
     asyncHandler(async (_req, res) => {
-      const realFeedConfigured = deps.liveFeedService.isConfigured();
-      const showOnlyReal = deps.liveFeedService.shouldShowOnlyReal();
-      const realMatches = realFeedConfigured
-        ? await deps.liveFeedService.fetchCurrentRealMatches()
-        : [];
+      const realFeed = await deps.liveFeedService.fetchCurrentRealMatches();
+      const realFeedConfigured = deps.liveFeedService.isConfigured() || realFeed.matches.length > 0;
+      const showOnlyReal = deps.liveFeedService.shouldShowOnlyReal() && realFeed.matches.length > 0;
 
       if (showOnlyReal) {
         res.status(200).json({
-          matches: realMatches,
+          matches: realFeed.matches,
           realFeedConfigured,
+          realFeedSource: realFeed.source,
+          realFeedUpdatedAt: realFeed.pubDate,
           showOnlyReal: true,
-          source: 'real_api',
+          source: realFeed.source,
         });
         return;
       }
 
       const dbMatches = await deps.matchesRepo.listMatches();
+      // Place REAL live/upcoming matches first so real cricket always headlines the app!
+      const combined = [
+        ...realFeed.matches.filter((m) => m.status === 'live'),
+        ...realFeed.matches.filter((m) => m.status !== 'live'),
+        ...dbMatches,
+      ];
       res.status(200).json({
-        matches: [...realMatches, ...dbMatches],
+        matches: combined,
         realFeedConfigured,
+        realFeedSource: realFeed.source,
+        realFeedUpdatedAt: realFeed.pubDate,
         showOnlyReal: false,
-        source: realMatches.length > 0 ? 'hybrid' : 'demo_simulation',
+        source: realFeed.matches.length > 0 ? realFeed.source : 'demo_simulation',
       });
     }),
   );

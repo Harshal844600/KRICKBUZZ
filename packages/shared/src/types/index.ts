@@ -318,6 +318,9 @@ export interface MatchListItem {
   startedAt?: string | null;
   completedAt?: string | null;
   isDemo: boolean;
+  externalUrl?: string | null;
+  sourceLabel?: string | null;
+  updatedAtLabel?: string | null;
 }
 
 export interface PredictionRecord {

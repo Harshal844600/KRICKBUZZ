@@ -100,8 +100,10 @@ export const api = {
     apiFetch<{
       matches: MatchListItem[];
       realFeedConfigured?: boolean;
+      realFeedSource?: 'cricketdata_api' | 'espncricinfo_rss' | 'none';
+      realFeedUpdatedAt?: string | null;
       showOnlyReal?: boolean;
-      source?: 'real_api' | 'hybrid' | 'demo_simulation';
+      source?: string;
     }>('/api/matches'),
 
   getRealSquad: (cricApiId: string) =>
