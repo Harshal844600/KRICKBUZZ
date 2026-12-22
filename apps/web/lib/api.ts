@@ -1,0 +1,219 @@
+import type {
+  AdminTelemetry,
+  AskMatchResponse,
+  AuthResponse,
+  AuthUser,
+  BallEvent,
+  ChatMessageItem,
+  CommentaryItem,
+  InningsSummaryData,
+  LeaderboardEntry,
+  MatchListItem,
+  MatchScoreboard,
+  PredictionBucket,
+  PredictionRecord,
+} from '@krikbuzz/shared';
+import { getApiBaseUrl } from './utils';
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly code?: string,
+    public readonly details?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+async function apiFetch<T>(
+  path: string,
+  options?: RequestInit & { token?: string | null },
+): Promise<T> {
+  const { token, headers, ...rest } = options ?? {};
+  const url = `${getApiBaseUrl()}${path}`;
+  const res = await fetch(url, {
+    ...rest,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(headers ?? {}),
+    },
+    cache: 'no-store',
+  });
+
+  const text = await res.text();
+  let json: Record<string, unknown> = {};
+  if (text) {
+    try {
+      json = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      json = {};
+    }
+  }
+
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      typeof json.error === 'string' ? json.error : `Request failed (${res.status})`,
+      typeof json.code === 'string' ? json.code : undefined,
+      json.details,
+    );
+  }
+  return json as T;
+}
+
+export const api = {
+  // Auth
+  signup: (body: { email: string; password: string; name: string }) =>
+    apiFetch<AuthResponse>('/api/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  login: (body: { email: string; password: string }) =>
+    apiFetch<AuthResponse>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  refresh: (refreshToken: string) =>
+    apiFetch<AuthResponse>('/api/auth/refresh', {
+      method: 'POST',
+      body: JSON.stringify({ refreshToken }),
+    }),
+
+  logout: (token: string | null) =>
+    apiFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST', token }),
+
+  me: (token: string) => apiFetch<{ user: AuthUser }>('/api/auth/me', { token }),
+
+  updateProfile: (token: string, body: { name?: string; avatarUrl?: string | null }) =>
+    apiFetch<{ user: AuthUser }>('/api/auth/me', {
+      method: 'PATCH',
+      token,
+      body: JSON.stringify(body),
+    }),
+
+  // Matches
+  listMatches: () => apiFetch<{ matches: MatchListItem[] }>('/api/matches'),
+
+  getMatch: (matchId: string) =>
+    apiFetch<{
+      scoreboard: MatchScoreboard;
+      simulator: {
+        matchId: string;
+        running: boolean;
+        intervalMs: number;
+        cycle: number;
+        lastSeq: number;
+        lastTickAt: string | null;
+        leaseMode: 'redis' | 'postgres';
+      };
+    }>(`/api/matches/${encodeURIComponent(matchId)}`),
+
+  getBallsSince: (matchId: string, since: number) =>
+    apiFetch<{ balls: BallEvent[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/balls?since=${since}`,
+    ),
+
+  getCommentary: (matchId: string, limit = 40) =>
+    apiFetch<{ commentary: CommentaryItem[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/commentary?limit=${limit}`,
+    ),
+
+  getSummaries: (matchId: string) =>
+    apiFetch<{ summaries: InningsSummaryData[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/summaries`,
+    ),
+
+  // Predictions
+  getMatchPredictions: (matchId: string, token: string) =>
+    apiFetch<{ predictions: PredictionRecord[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/predictions`,
+      { token },
+    ),
+
+  submitPrediction: (
+    matchId: string,
+    token: string,
+    body: { innings: number; over: number; bucket: PredictionBucket },
+  ) =>
+    apiFetch<{ prediction: PredictionRecord }>(
+      `/api/matches/${encodeURIComponent(matchId)}/predictions`,
+      { method: 'POST', token, body: JSON.stringify(body) },
+    ),
+
+  // Leaderboard
+  getLeaderboard: (matchId: string, page = 1, limit = 50) =>
+    apiFetch<{
+      entries: LeaderboardEntry[];
+      total: number;
+      page: number;
+      limit: number;
+    }>(`/api/matches/${encodeURIComponent(matchId)}/leaderboard?page=${page}&limit=${limit}`),
+
+  // Chat
+  getChat: (matchId: string) =>
+    apiFetch<{ messages: ChatMessageItem[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/chat`,
+    ),
+
+  sendChat: (matchId: string, token: string, text: string) =>
+    apiFetch<{ message: ChatMessageItem }>(
+      `/api/matches/${encodeURIComponent(matchId)}/chat`,
+      { method: 'POST', token, body: JSON.stringify({ text }) },
+    ),
+
+  // Ask AI
+  askMatch: (matchId: string, question: string) =>
+    apiFetch<AskMatchResponse>(`/api/matches/${encodeURIComponent(matchId)}/ask`, {
+      method: 'POST',
+      body: JSON.stringify({ question }),
+    }),
+
+  // User stats
+  getMyPredictions: (token: string) =>
+    apiFetch<{ predictions: PredictionRecord[] }>('/api/users/me/predictions', { token }),
+
+  getMyStats: (token: string) =>
+    apiFetch<{
+      stats: {
+        totalPoints: number;
+        totalPredictions: number;
+        scoredPredictions: number;
+        correctPredictions: number;
+        adjacentPredictions: number;
+        accuracyPercent: number;
+      };
+      demoRank: number | null;
+    }>('/api/users/me/stats', { token }),
+
+  // Admin
+  getAdminTelemetry: (token: string) =>
+    apiFetch<AdminTelemetry>('/api/admin/telemetry', { token }),
+
+  getAdminAuditLogs: (token: string) =>
+    apiFetch<{
+      logs: Array<{
+        id: string;
+        action: string;
+        resource_type: string;
+        resource_id: string | null;
+        metadata: Record<string, unknown>;
+        created_at: string;
+        actor_name: string | null;
+      }>;
+    }>('/api/admin/audit-logs', { token }),
+
+  controlSimulator: (
+    matchId: string,
+    token: string,
+    action: 'start' | 'stop' | 'restart' | 'step',
+    intervalMs?: number,
+  ) =>
+    apiFetch<{ status: string }>(
+      `/api/matches/${encodeURIComponent(matchId)}/simulate`,
+      { method: 'POST', token, body: JSON.stringify({ action, intervalMs }) },
+    ),
+};

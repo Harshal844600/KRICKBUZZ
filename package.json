@@ -1,0 +1,27 @@
+{
+  "name": "krikbuzz-live",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KRIKBUZZ LIVE — Every Ball. Every Moment. Every Fan. Real-time AI-powered cricket platform.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@krikbuzz/shared && npm run build --workspace=@krikbuzz/api && npm run build --workspace=@krikbuzz/web",
+    "build:shared": "npm run build --workspace=@krikbuzz/shared",
+    "build:api": "npm run build --workspace=@krikbuzz/api",
+    "build:web": "npm run build --workspace=@krikbuzz/web",
+    "dev:api": "npm run dev --workspace=@krikbuzz/api",
+    "dev:web": "npm run dev --workspace=@krikbuzz/web",
+    "typecheck": "npm run typecheck --workspace=@krikbuzz/shared && npm run typecheck --workspace=@krikbuzz/api && npm run typecheck --workspace=@krikbuzz/web",
+    "lint": "npm run lint --workspace=@krikbuzz/shared && npm run lint --workspace=@krikbuzz/api && npm run lint --workspace=@krikbuzz/web",
+    "test": "npm run test --workspace=@krikbuzz/shared && npm run test --workspace=@krikbuzz/api",
+    "test:load": "node tests/load/ws-load-test.mjs",
+    "test:e2e": "npx playwright test",
+    "db:migrate": "npm run db:migrate --workspace=@krikbuzz/api"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
