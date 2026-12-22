@@ -16,6 +16,18 @@ export function formatRelativeTime(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
+export function isBackendConfigured(): boolean {
+  const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (!configured) return false;
+  if (typeof window !== 'undefined') {
+    const isRemoteSite =
+      window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1';
+    const pointsToLocal = /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(configured);
+    if (isRemoteSite && pointsToLocal) return false;
+  }
+  return true;
+}
+
 export function getApiBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
 }

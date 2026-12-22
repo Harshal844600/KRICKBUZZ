@@ -51,6 +51,9 @@ export function CrowdPulseBar({ className }: { className?: string }) {
   function trigger(key: ReactionKey, label: string, color: string) {
     setCounts((prev) => ({ ...prev, [key]: prev[key] + 1 }));
     setEnergy((e) => Math.min(100, e + 12));
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(key === 'wicket' ? [18, 30, 18] : 12);
+    }
 
     if (soundOn) {
       if (key === 'six') playBatCrack('six');

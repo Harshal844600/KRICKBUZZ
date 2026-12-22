@@ -18,6 +18,18 @@ export const metadata: Metadata = {
   description:
     'Next-generation AI-powered real-time cricket match centre with live WebSocket scoring, over predictions, fan chat, and grounded Ask the Match intelligence.',
   manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Krikbuzz Live',
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  icons: {
+    icon: '/icon.svg',
+    apple: '/icon.svg',
+  },
 };
 
 export const viewport: Viewport = {

@@ -13,7 +13,7 @@ import type {
   PredictionBucket,
   PredictionRecord,
 } from '@krikbuzz/shared';
-import { getApiBaseUrl } from './utils';
+import { getApiBaseUrl, isBackendConfigured } from './utils';
 
 export class ApiError extends Error {
   constructor(
@@ -28,19 +28,36 @@ export class ApiError extends Error {
 
 async function apiFetch<T>(
   path: string,
-  options?: RequestInit & { token?: string | null },
+  options?: RequestInit & { token?: string | null; timeoutMs?: number },
 ): Promise<T> {
-  const { token, headers, ...rest } = options ?? {};
+  const { token, headers, timeoutMs = 10_000, ...rest } = options ?? {};
   const url = `${getApiBaseUrl()}${path}`;
-  const res = await fetch(url, {
-    ...rest,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(headers ?? {}),
-    },
-    cache: 'no-store',
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...rest,
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(headers ?? {}),
+      },
+      cache: 'no-store',
+    });
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    const msg = isAbort
+      ? 'Server took too long to respond. Please check your connection and try again.'
+      : isBackendConfigured()
+        ? 'Cannot reach the Krikbuzz API server. Please check your internet connection or try again shortly.'
+        : 'Backend API URL is not configured for this mobile/cloud domain yet.';
+    throw new ApiError(0, msg, isAbort ? 'TIMEOUT' : 'NETWORK_ERROR');
+  } finally {
+    clearTimeout(timer);
+  }
 
   const text = await res.text();
   let json: Record<string, unknown> = {};

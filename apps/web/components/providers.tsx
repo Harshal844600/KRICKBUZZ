@@ -6,6 +6,7 @@ import { MotionConfig } from 'framer-motion';
 import { useAuthStore } from '@/stores/auth-store';
 import { Toaster } from '@/components/ui/toaster';
 import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register';
+import { InstallAppPrompt } from '@/components/pwa/install-app-prompt';
 import { CommandPalette } from '@/components/layout/command-palette';
 import { BatBallClickFx } from '@/components/layout/bat-ball-click-fx';
 import { QuickDock } from '@/components/layout/quick-dock';
@@ -37,6 +38,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <MotionConfig reducedMotion="user">
         <ServiceWorkerRegister />
+        <InstallAppPrompt />
         <BatBallClickFx />
         <CommandPalette />
         <QuickDock />
