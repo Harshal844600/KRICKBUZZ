@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { motion } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
   Radio,
@@ -12,9 +13,11 @@ import {
   MessageSquare,
   Trophy,
   Cpu,
+  Gamepad2,
 } from 'lucide-react';
 import { useMatchSocket } from '@/hooks/useMatchSocket';
 import { useLiveMatchStore } from '@/stores/live-match-store';
+import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Scoreboard } from '@/components/match/scoreboard';
 import { AskTheMatch } from '@/components/ask/ask-the-match';
@@ -27,13 +30,24 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 export default function HomePage() {
   useMatchSocket('demo');
   const demo = useLiveMatchStore((s) => s.matches['demo']);
+  const { data: realFeedData } = useQuery({
+    queryKey: ['matches'],
+    queryFn: () => api.listMatches(),
+    refetchInterval: 60_000,
+  });
+  const topRealMatch =
+    realFeedData?.matches.find(
+      (m) => (m.id.startsWith('rss:') || m.id.startsWith('real:')) && m.status === 'live',
+    ) ?? realFeedData?.matches.find((m) => m.id.startsWith('rss:') || m.id.startsWith('real:'));
+
   const activeInn =
     demo?.scoreboard?.innings.find(
       (i) => i.inningsNumber === demo.scoreboard?.currentInningsNumber,
     ) ?? demo?.scoreboard?.innings[0];
+  const hasLiveDemo = Boolean(demo?.scoreboard && (demo.connectionState === 'live' || demo.scoreboard.lastSeq > 0));
 
   return (
-    <div className="bg-[#0A0A0A] text-white">
+    <div className="w-full overflow-x-clip bg-[#0A0A0A] text-white">
       {/* ================================================================= */}
       {/* HYPER-SATURATED CYBER YELLOW LIQUID HERO                          */}
       {/* ================================================================= */}
@@ -49,8 +63,9 @@ export default function HomePage() {
           style={{ animationDelay: '1.5s' }}
         />
 
-        <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 sm:gap-12 sm:px-6 lg:grid-cols-[1.2fr_1fr]">
+        <div className="relative mx-auto grid w-full max-w-7xl items-center gap-8 px-4 sm:gap-12 sm:px-6 lg:grid-cols-[1.2fr_1fr]">
           <motion.div
+            className="min-w-0"
             initial={{ opacity: 0, y: 28 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.65, ease: EASE }}
@@ -100,64 +115,92 @@ export default function HomePage() {
             initial={{ opacity: 0, y: 36, rotate: 1 }}
             animate={{ opacity: 1, y: 0, rotate: 0 }}
             transition={{ duration: 0.7, delay: 0.12, ease: EASE }}
-            className="relative"
+            className="relative min-w-0"
           >
             <div className="rounded-[32px] border-2 border-[#0A0A0A] bg-[#0A0A0A] p-5 text-white shadow-[0_32px_80px_-20px_rgba(10,10,10,0.65)] sm:rounded-[40px] sm:p-6 md:p-8">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EF4444]/20 px-3 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-[#FCA5A5]">
                   <span className="h-2 w-2 rounded-full bg-[#EF4444] animate-pulse-live" />
-                  Demo Match Live
+                  {hasLiveDemo ? 'Demo Match Live' : topRealMatch ? 'Real Match Live' : 'Matchday Arena'}
                 </span>
                 <span className="tabular-nums text-[10px] font-bold uppercase tracking-[0.16em] text-[#FDE047]">
-                  Seq #{demo?.scoreboard?.lastSeq ?? 0}
+                  {hasLiveDemo
+                    ? `Seq #${demo?.scoreboard?.lastSeq ?? 0}`
+                    : topRealMatch?.sourceLabel ?? 'Live Feed'}
                 </span>
               </div>
 
-              <p className="mt-4 text-xs font-extrabold uppercase tracking-[0.16em] text-[#A3A3A3] sm:mt-5">
-                {activeInn?.battingTeamName ?? 'Mumbai Mavericks'}
-              </p>
-              <div className="mt-1 flex flex-wrap items-baseline gap-2.5 sm:gap-3">
-                <span className="tabular-nums text-5xl font-black tracking-tight sm:text-7xl">
-                  {activeInn?.runs ?? 0}
-                  <span className="text-[#FDE047]">/{activeInn?.wickets ?? 0}</span>
-                </span>
-                <span className="tabular-nums text-lg font-bold text-white/75 sm:text-xl">
-                  ({activeInn?.overs ?? '0.0'})
-                </span>
-              </div>
+              {hasLiveDemo ? (
+                <>
+                  <p className="mt-4 text-xs font-extrabold uppercase tracking-[0.16em] text-[#A3A3A3] sm:mt-5">
+                    {activeInn?.battingTeamName ?? 'Mumbai Mavericks'}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-baseline gap-2.5 sm:gap-3">
+                    <span className="tabular-nums text-5xl font-black tracking-tight sm:text-7xl">
+                      {activeInn?.runs ?? 0}
+                      <span className="text-[#FDE047]">/{activeInn?.wickets ?? 0}</span>
+                    </span>
+                    <span className="tabular-nums text-lg font-bold text-white/75 sm:text-xl">
+                      ({activeInn?.overs ?? '0.0'})
+                    </span>
+                  </div>
 
-              <div className="mt-6 grid grid-cols-3 gap-2.5">
-                <div className="rounded-2xl bg-white/[0.07] p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#A3A3A3]">
-                    CRR
+                  <div className="mt-6 grid grid-cols-3 gap-2.5">
+                    <div className="rounded-2xl bg-white/[0.07] p-3">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#A3A3A3]">
+                        CRR
+                      </p>
+                      <p className="tabular-nums mt-0.5 text-xl font-black text-[#FDE047]">
+                        {activeInn?.runRate.toFixed(2) ?? '0.00'}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-white/[0.07] p-3">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#A3A3A3]">
+                        Cycle
+                      </p>
+                      <p className="tabular-nums mt-0.5 text-xl font-black text-white">
+                        #{demo?.scoreboard?.cycle ?? 1}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-white/[0.07] p-3">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#A3A3A3]">
+                        Feed
+                      </p>
+                      <p className="mt-0.5 text-sm font-black uppercase text-[#22C55E]">
+                        {demo?.connectionState === 'live' ? 'WS Live' : 'Live'}
+                      </p>
+                    </div>
+                  </div>
+                </>
+              ) : topRealMatch ? (
+                <>
+                  <p className="mt-4 text-xs font-extrabold uppercase tracking-[0.14em] text-[#FDE047]">
+                    {topRealMatch.name}
                   </p>
-                  <p className="tabular-nums mt-0.5 text-xl font-black text-[#FDE047]">
-                    {activeInn?.runRate.toFixed(2) ?? '0.00'}
+                  <p className="tabular-nums mt-2 rounded-2xl border border-[#FDE047]/30 bg-[#FDE047]/10 px-4 py-3 text-lg font-black leading-snug text-white sm:text-2xl">
+                    {topRealMatch.summaryScore ?? 'Scheduled Fixture'}
+                  </p>
+                  <p className="mt-2.5 text-xs font-semibold text-[#86EFAC]">
+                    {topRealMatch.resultText ?? 'Auto-refreshing from ESPNcricinfo'}
+                  </p>
+                </>
+              ) : (
+                <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.05] p-4">
+                  <p className="text-sm font-black uppercase text-[#FDE047]">
+                    Loading Live Scores…
+                  </p>
+                  <p className="mt-1 text-xs text-[#A3A3A3]">
+                    Fetching live international matches from the official ESPNcricinfo feed.
                   </p>
                 </div>
-                <div className="rounded-2xl bg-white/[0.07] p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#A3A3A3]">
-                    Cycle
-                  </p>
-                  <p className="tabular-nums mt-0.5 text-xl font-black text-white">
-                    #{demo?.scoreboard?.cycle ?? 1}
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-white/[0.07] p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#A3A3A3]">
-                    Feed
-                  </p>
-                  <p className="mt-0.5 text-sm font-black uppercase text-[#22C55E]">
-                    {demo?.connectionState === 'live' ? 'WS Live' : 'Syncing'}
-                  </p>
-                </div>
-              </div>
+              )}
 
               <Link
-                href="/live"
+                href={hasLiveDemo ? '/live' : '/matches'}
                 className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-[#FDE047] py-3 text-xs font-black uppercase tracking-[0.16em] text-[#0A0A0A] transition hover:bg-[#FEF08A]"
               >
-                Watch Ball-by-Ball <ArrowRight className="h-3.5 w-3.5" />
+                {hasLiveDemo ? 'Watch Ball-by-Ball' : 'Explore Live Scorecards'}{' '}
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
 
               <HeroPitchInteractive />
@@ -243,7 +286,7 @@ export default function HomePage() {
           </Button>
         </div>
 
-        {demo?.scoreboard ? (
+        {hasLiveDemo && demo?.scoreboard ? (
           <Scoreboard
             scoreboard={demo.scoreboard}
             recentBalls={demo.balls}
@@ -251,8 +294,26 @@ export default function HomePage() {
             compact
           />
         ) : (
-          <div className="glass-panel-dark p-10 text-center text-sm text-[#A3A3A3]">
-            Connecting to the live demo match stream…
+          <div className="glass-panel-dark flex flex-col items-start justify-between gap-5 p-6 sm:flex-row sm:items-center sm:p-8">
+            <div className="min-w-0">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE047]/15 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[#FDE047]">
+                <Gamepad2 className="h-3.5 w-3.5" /> Interactive Mode Ready
+              </span>
+              <h3 className="mt-3 text-xl font-black uppercase tracking-tight text-white sm:text-2xl">
+                Real live scores are active above — jump straight into the arcade!
+              </h3>
+              <p className="mt-1.5 text-sm text-[#A3A3A3]">
+                Play our 6-ball Super Over timing game or browse every live ESPNcricinfo fixture while the WebSocket demo simulator runs on the backend.
+              </p>
+            </div>
+            <div className="flex w-full shrink-0 flex-col gap-2.5 sm:w-auto sm:flex-row">
+              <Button asChild size="md" className="w-full sm:w-auto">
+                <Link href="/play">Play Super Over</Link>
+              </Button>
+              <Button asChild variant="glass" size="md" className="w-full sm:w-auto">
+                <Link href="/matches">All Live Scores</Link>
+              </Button>
+            </div>
           </div>
         )}
       </section>
@@ -260,7 +321,7 @@ export default function HomePage() {
       {/* ================================================================= */}
       {/* WHY KRIKBUZZ LIVE — ASYMMETRIC BENTO                              */}
       {/* ================================================================= */}
-      <section className="mx-auto max-w-6xl px-6 py-16">
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
         <div className="mb-10 max-w-2xl">
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#FDE047]">
             Built Like Real Infrastructure
@@ -336,9 +397,9 @@ export default function HomePage() {
       {/* ================================================================= */}
       {/* ASK THE MATCH INTERACTIVE SHOWCASE                                */}
       {/* ================================================================= */}
-      <section className="mx-auto max-w-6xl px-6 py-16">
-        <div className="grid gap-8 lg:grid-cols-[1fr_1.35fr] lg:items-center">
-          <div>
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+        <div className="grid min-w-0 gap-8 lg:grid-cols-[1fr_1.35fr] lg:items-center">
+          <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#FDE047]">
               Ask the Match
             </p>
@@ -366,7 +427,7 @@ export default function HomePage() {
       {/* ================================================================= */}
       {/* INTERACTIVE CRICKET IQ QUIZ                                       */}
       {/* ================================================================= */}
-      <section className="mx-auto max-w-6xl px-6 py-10">
+      <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <CricketTrivia />
       </section>
 

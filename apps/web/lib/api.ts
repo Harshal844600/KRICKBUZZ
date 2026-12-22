@@ -112,16 +112,50 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
-  // Matches
-  listMatches: () =>
-    apiFetch<{
-      matches: MatchListItem[];
-      realFeedConfigured?: boolean;
-      realFeedSource?: 'cricketdata_api' | 'espncricinfo_rss' | 'none';
-      realFeedUpdatedAt?: string | null;
-      showOnlyReal?: boolean;
-      source?: string;
-    }>('/api/matches'),
+  // Matches (automatically falls back to same-origin Vercel /api/live-scores RSS route when Express API is unreachable!)
+  listMatches: async (): Promise<{
+    matches: MatchListItem[];
+    realFeedConfigured?: boolean;
+    realFeedSource?: 'cricketdata_api' | 'espncricinfo_rss' | 'none';
+    realFeedUpdatedAt?: string | null;
+    showOnlyReal?: boolean;
+    source?: string;
+  }> => {
+    const fetchVercelRss = async () => {
+      const res = await fetch('/api/live-scores', { cache: 'no-store' });
+      if (!res.ok) {
+        throw new ApiError(res.status, 'Unable to load live cricket scores right now.');
+      }
+      return (await res.json()) as {
+        matches: MatchListItem[];
+        realFeedConfigured?: boolean;
+        realFeedSource?: 'cricketdata_api' | 'espncricinfo_rss' | 'none';
+        realFeedUpdatedAt?: string | null;
+        showOnlyReal?: boolean;
+        source?: string;
+      };
+    };
+
+    if (!isBackendConfigured() && typeof window !== 'undefined') {
+      return fetchVercelRss();
+    }
+
+    try {
+      return await apiFetch<{
+        matches: MatchListItem[];
+        realFeedConfigured?: boolean;
+        realFeedSource?: 'cricketdata_api' | 'espncricinfo_rss' | 'none';
+        realFeedUpdatedAt?: string | null;
+        showOnlyReal?: boolean;
+        source?: string;
+      }>('/api/matches');
+    } catch (err) {
+      if (typeof window !== 'undefined' && err instanceof ApiError && err.status === 0) {
+        return fetchVercelRss();
+      }
+      throw err;
+    }
+  },
 
   getRealSquad: (cricApiId: string) =>
     apiFetch<{

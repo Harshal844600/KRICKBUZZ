@@ -57,7 +57,7 @@ export function Scoreboard({
     <section
       aria-label="Live match scoreboard"
       className={cn(
-        'relative overflow-hidden rounded-[28px] border border-white/20 bg-gradient-to-br from-[#171717]/95 via-[#111111]/95 to-[#0A0A0A] shadow-glass backdrop-blur-xl sm:rounded-[32px]',
+        'relative w-full min-w-0 overflow-hidden rounded-[28px] border border-white/20 bg-gradient-to-br from-[#171717]/95 via-[#111111]/95 to-[#0A0A0A] shadow-glass backdrop-blur-xl sm:rounded-[32px]',
         compact ? 'p-4 sm:p-5 md:p-6' : 'p-4 sm:p-6 md:p-8',
       )}
     >

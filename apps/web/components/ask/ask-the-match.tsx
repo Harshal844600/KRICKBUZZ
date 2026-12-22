@@ -85,7 +85,7 @@ export function AskTheMatch({ matchId = 'demo' }: { matchId?: string }) {
   return (
     <section
       aria-label="Ask the Match AI Assistant"
-      className="glass-panel-dark flex flex-col p-6 md:p-8"
+      className="glass-panel-dark flex w-full min-w-0 flex-col overflow-hidden p-5 sm:p-6 md:p-8"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -107,7 +107,7 @@ export function AskTheMatch({ matchId = 'demo' }: { matchId?: string }) {
       </div>
 
       {/* Quick chips — single-row snap carousel on mobile */}
-      <div className="no-scrollbar mt-5 flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+      <div className="no-scrollbar mt-5 flex w-full min-w-0 flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
         {QUICK_QUESTIONS.map((q) => (
           <button
             key={q}

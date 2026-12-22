@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import type { ServerWsEvent } from '@krikbuzz/shared';
 import { api } from '@/lib/api';
-import { getWsBaseUrl } from '@/lib/utils';
+import { getWsBaseUrl, isBackendConfigured } from '@/lib/utils';
 import { useLiveMatchStore } from '@/stores/live-match-store';
 
 /**
@@ -64,12 +64,22 @@ export function useMatchSocket(matchId: string) {
 
     function connect() {
       if (disposedRef.current) return;
+      if (!isBackendConfigured()) {
+        setConnectionState(matchId, 'offline');
+        return;
+      }
       const wsBase = getWsBaseUrl();
       const sinceParam = lastSeqRef.current > 0 ? `&since=${lastSeqRef.current}` : '';
       const url = `${wsBase}?matchId=${encodeURIComponent(matchId)}${sinceParam}`;
       setConnectionState(matchId, lastSeqRef.current > 0 ? 'replaying' : 'connecting');
 
-      const ws = new WebSocket(url);
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket(url);
+      } catch {
+        setConnectionState(matchId, 'offline');
+        return;
+      }
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -173,6 +183,10 @@ export function useMatchSocket(matchId: string) {
     }
 
     async function init() {
+      if (!isBackendConfigured()) {
+        setConnectionState(matchId, 'offline');
+        return;
+      }
       try {
         const [matchRes, commRes, chatRes, lbRes, sumRes] = await Promise.all([
           api.getMatch(matchId),

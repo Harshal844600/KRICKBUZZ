@@ -332,8 +332,8 @@ export function Navbar() {
         </nav>
       </header>
 
-      {/* Mobile Compact Header */}
-      <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center justify-between border-b border-white/10 bg-[#0A0A0A]/92 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] backdrop-blur-xl md:hidden">
+      {/* Mobile Compact Header — solid opaque onyx for crisp contrast over Cyber Yellow hero */}
+      <header className="fixed inset-x-0 top-0 z-50 flex h-14 w-full items-center justify-between border-b border-white/10 bg-[#0A0A0A] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] shadow-[0_6px_24px_-8px_rgba(0,0,0,0.85)] md:hidden">
         <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FDE047] text-[#0A0A0A]">
             <Zap className="h-4 w-4 fill-[#0A0A0A]" />
@@ -386,7 +386,7 @@ export function Navbar() {
       {/* Mobile Bottom Navigation — comfortable 52px+ WCAG touch targets with horizontal scroll */}
       <nav
         aria-label="Mobile navigation"
-        className="no-scrollbar fixed inset-x-0 bottom-0 z-50 overflow-x-auto border-t border-white/15 bg-[#0A0A0A]/95 px-2 pb-[calc(0.25rem+env(safe-area-inset-bottom))] backdrop-blur-xl md:hidden"
+        className="no-scrollbar fixed inset-x-0 bottom-0 z-50 w-full max-w-full overflow-x-auto border-t border-white/15 bg-[#0A0A0A] px-2 pb-[calc(0.25rem+env(safe-area-inset-bottom))] md:hidden"
       >
         <ul className="mx-auto flex w-max min-w-full justify-between gap-1 py-1.5 snap-x">
           {MOBILE_ITEMS.map(({ href, label, icon: Icon }) => {

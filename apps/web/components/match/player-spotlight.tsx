@@ -28,7 +28,7 @@ export function PlayerSpotlight({ scoreboard }: { scoreboard: MatchScoreboard })
   return (
     <section
       aria-label="Match leaders spotlight"
-      className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0"
+      className="no-scrollbar flex w-full min-w-0 snap-x snap-mandatory gap-3 overflow-x-auto md:grid md:grid-cols-3 md:gap-4 md:overflow-visible"
     >
       {/* Orange Cap Leader */}
       <article className="relative w-[78vw] max-w-[300px] shrink-0 snap-center overflow-hidden rounded-[28px] border border-[#F97316]/45 bg-gradient-to-br from-[#F97316]/20 via-[#171717] to-[#0A0A0A] p-5 md:w-auto md:max-w-none md:shrink">

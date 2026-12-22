@@ -118,8 +118,8 @@ export function LiveMatchCentre({ matchId }: { matchId: string }) {
       </div>
 
       {/* Main Content + Sticky Fan Chat Sidebar */}
-      <div className="grid gap-6 lg:grid-cols-[1.65fr_1fr] lg:items-start">
-        <div className="space-y-6">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[1.65fr_1fr] lg:items-start">
+        <div className="min-w-0 space-y-6">
           {tab === 'commentary' ? (
             <>
               <PitchTracker balls={bucket.balls} />

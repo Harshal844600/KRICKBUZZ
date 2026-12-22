@@ -39,7 +39,7 @@ export function MatchdayTicker() {
     <div
       role="region"
       aria-label="Live matchday ticker"
-      className="fixed inset-x-0 top-14 z-40 overflow-hidden border-b border-white/10 bg-[#0A0A0A]/95 text-[11px] font-bold uppercase tracking-[0.12em] text-white backdrop-blur-md md:top-0 md:z-50"
+      className="fixed inset-x-0 top-14 z-40 w-full overflow-hidden border-b border-white/10 bg-[#0A0A0A] text-[11px] font-bold uppercase tracking-[0.12em] text-white md:top-0 md:z-50"
     >
       {/* Subtle India Tricolor floodlight accent hairline */}
       <div
