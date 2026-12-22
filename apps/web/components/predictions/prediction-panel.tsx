@@ -17,9 +17,9 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 const BUCKET_META: Record<PredictionBucket, { label: string; hint: string }> = {
-  '0-5': { label: '0–5', hint: 'Tight Bowling' },
-  '6-10': { label: '6–10', hint: 'Balanced Over' },
-  '11+': { label: '11+', hint: 'Power Explosion' },
+  '0-5': { label: '0–5', hint: 'Tight Spell' },
+  '6-10': { label: '6–10', hint: 'Steady Over' },
+  '11+': { label: '11+', hint: 'Chakka Alert!' },
 };
 
 export function PredictionPanel({

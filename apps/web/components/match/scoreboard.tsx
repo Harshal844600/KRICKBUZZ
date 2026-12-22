@@ -6,6 +6,12 @@ import { X } from 'lucide-react';
 import type { BallEvent, MatchScoreboard } from '@krikbuzz/shared';
 import type { ConnectionState } from '@/stores/live-match-store';
 import { ballBadgeClasses, ballTokenLabel, cn } from '@/lib/utils';
+import {
+  computeMomentumPercent,
+  formatIST,
+  getBallHypeCallout,
+  getMatchPhase,
+} from '@/lib/india-cricket';
 import { ConnectionBadge } from './connection-badge';
 import { Badge } from '@/components/ui/badge';
 
@@ -37,6 +43,15 @@ export function Scoreboard({
   const [inspectedSeq, setInspectedSeq] = useState<number | null>(null);
   const inspectedBall =
     inspectedSeq !== null ? recentBalls.find((b) => b.seq === inspectedSeq) ?? null : null;
+  const phase = activeInn ? getMatchPhase(activeInn.legalBalls, scoreboard.maxOvers) : null;
+  const latestHype = latestBall ? getBallHypeCallout(latestBall) : null;
+  const momentumPct = computeMomentumPercent(activeInn, scoreboard);
+  const totalFours = activeInn?.batters.reduce((a, b) => a + b.fours, 0) ?? 0;
+  const totalSixes = activeInn?.batters.reduce((a, b) => a + b.sixes, 0) ?? 0;
+  const projectedScore =
+    activeInn && activeInn.targetRuns === null && activeInn.legalBalls > 0
+      ? Math.round(activeInn.runRate * scoreboard.maxOvers)
+      : null;
 
   return (
     <section
@@ -57,11 +72,44 @@ export function Scoreboard({
           <Badge variant={scoreboard.status === 'live' ? 'cyber' : 'glass'}>
             {scoreboard.status === 'live' ? '● LIVE' : scoreboard.status.toUpperCase()}
           </Badge>
+          {phase ? (
+            <span
+              className={cn(
+                'inline-flex items-center rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em]',
+                phase.classes,
+              )}
+            >
+              {phase.label}
+            </span>
+          ) : null}
           <Badge variant="glass">Cycle #{scoreboard.cycle}</Badge>
           <Badge variant="info">{scoreboard.maxOvers}-Over Blitz</Badge>
         </div>
         <ConnectionBadge state={connectionState} lastSeq={scoreboard.lastSeq} />
       </div>
+
+      {/* Big-moment Indian stadium callout flash */}
+      {latestHype && latestHype.isBigMoment ? (
+        <motion.div
+          key={`hype-${latestBall?.seq}`}
+          initial={{ opacity: 0, y: -6, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+          className="relative mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2 text-xs font-extrabold uppercase tracking-wider"
+          style={{
+            borderColor: `${latestHype.accentColor}66`,
+            backgroundColor: `${latestHype.accentColor}1A`,
+            color: latestHype.accentColor,
+          }}
+        >
+          <span>{latestHype.tag} — {latestHype.headline}</span>
+          {latestBall ? (
+            <span className="tabular-nums text-[10px] text-white/70">
+              {formatIST(latestBall.timestamp)}
+            </span>
+          ) : null}
+        </motion.div>
+      ) : null}
 
       {/* Team header & Dominant score */}
       <div className="relative mt-6 grid gap-6 md:grid-cols-[1.2fr_1fr] md:items-end">
@@ -114,6 +162,20 @@ export function Scoreboard({
                     {activeInn?.runRate.toFixed(2) ?? '0.00'}
                   </strong>
                 </span>
+                <span>
+                  4s/6s{' '}
+                  <strong className="tabular-nums text-white">
+                    {totalFours}/{totalSixes}
+                  </strong>
+                </span>
+                {projectedScore !== null ? (
+                  <span>
+                    Proj{' '}
+                    <strong className="tabular-nums text-[#FDE047]">
+                      {projectedScore}
+                    </strong>
+                  </span>
+                ) : null}
                 {activeInn?.targetRuns ? (
                   <>
                     <span>
@@ -197,6 +259,28 @@ export function Scoreboard({
           </div>
         ) : null}
       </div>
+
+      {/* Outcome-derived Team Momentum Bar */}
+      {activeInn && activeInn.legalBalls > 0 ? (
+        <div className="relative mt-5 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5">
+          <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-[0.14em]">
+            <span className="text-[#FDE047]">
+              {activeInn.battingTeamShort} · {momentumPct}%
+            </span>
+            <span className="text-white/50">Momentum (derived from live RR & wickets)</span>
+            <span className="text-[#60A5FA]">
+              {100 - momentumPct}% · {activeInn.bowlingTeamShort}
+            </span>
+          </div>
+          <div className="mt-1.5 flex h-2 w-full overflow-hidden rounded-full bg-[#60A5FA]/35">
+            <motion.div
+              animate={{ width: `${momentumPct}%` }}
+              transition={{ type: 'spring', stiffness: 120, damping: 20 }}
+              className="h-full rounded-full bg-gradient-to-r from-[#F97316] via-[#FDE047] to-[#22C55E]"
+            />
+          </div>
+        </div>
+      ) : null}
 
       {/* Recent Deliveries Ribbon (click any ball to inspect) */}
       <div className="relative mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">

@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { Providers } from '@/components/providers';
 import { Navbar } from '@/components/layout/navbar';
+import { MatchdayTicker } from '@/components/layout/matchday-ticker';
 import { Footer } from '@/components/layout/footer';
 
 const inter = Inter({
@@ -28,8 +29,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={inter.variable}>
-      <body className="min-h-screen bg-[#0A0A0A] font-sans text-white antialiased">
+      <body className="stadium-floodlight min-h-screen bg-[#0A0A0A] font-sans text-white antialiased">
         <Providers>
+          <MatchdayTicker />
           <Navbar />
           <main className="min-h-screen">{children}</main>
           <Footer />

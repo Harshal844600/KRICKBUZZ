@@ -81,3 +81,28 @@ export function playAppealTone(): void {
   osc.start(now);
   osc.stop(now + 0.24);
 }
+
+/** Energetic Indian stadium dhol double-beat percussion hit. */
+export function playDholBeat(): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  [
+    { t: 0, f: 145, v: 0.28 },
+    { t: 0.13, f: 185, v: 0.22 },
+    { t: 0.24, f: 125, v: 0.3 },
+    { t: 0.42, f: 210, v: 0.24 },
+  ].forEach(({ t, f, v }) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f, now + t);
+    osc.frequency.exponentialRampToValueAtTime(55, now + t + 0.11);
+    gain.gain.setValueAtTime(v, now + t);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + t + 0.12);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + t);
+    osc.stop(now + t + 0.13);
+  });
+}

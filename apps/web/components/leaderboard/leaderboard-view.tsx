@@ -58,7 +58,7 @@ export function LeaderboardView({
                   isFirst ? 'text-[#0A0A0A]/70' : 'text-[#FDE047]',
                 )}
               >
-                Rank #{entry.rank}
+                Rank #{entry.rank} · {idx === 0 ? 'Match Boss' : idx === 1 ? 'Pitch Pundit' : 'Superfan'}
               </p>
               <p className="mt-1 truncate text-lg font-black">{entry.username}</p>
               <p className="tabular-nums mt-2 text-4xl font-black">{entry.totalPoints}</p>

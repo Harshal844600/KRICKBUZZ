@@ -3,7 +3,8 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Clock, Radio } from 'lucide-react';
 import type { BallEvent, CommentaryItem } from '@krikbuzz/shared';
-import { ballBadgeClasses, ballTokenLabel, cn, formatRelativeTime } from '@/lib/utils';
+import { ballBadgeClasses, ballTokenLabel, cn } from '@/lib/utils';
+import { formatIST, getBallHypeCallout } from '@/lib/india-cricket';
 
 export function CommentaryFeed({
   balls,
@@ -30,6 +31,7 @@ export function CommentaryFeed({
         {balls.map((ball) => {
           const comm = commentaryBySeq[ball.seq];
           const status = comm?.generationStatus ?? 'pending';
+          const hype = getBallHypeCallout(ball);
 
           return (
             <motion.article
@@ -40,11 +42,11 @@ export function CommentaryFeed({
               className={cn(
                 'flex items-start gap-4 rounded-[28px] border p-4 transition-colors',
                 ball.wicket
-                  ? 'border-[#EF4444]/40 bg-[#EF4444]/10'
+                  ? 'border-[#EF4444]/45 bg-[#EF4444]/10 shadow-[0_0_24px_-12px_rgba(239,68,68,0.65)]'
                   : ball.batterRuns === 6
-                    ? 'border-[#FDE047]/45 bg-[#FDE047]/10'
+                    ? 'border-[#FDE047]/50 bg-[#FDE047]/10 shadow-[0_0_24px_-12px_rgba(253,224,71,0.55)]'
                     : ball.batterRuns === 4
-                      ? 'border-[#22C55E]/35 bg-[#22C55E]/[0.07]'
+                      ? 'border-[#22C55E]/40 bg-[#22C55E]/[0.08]'
                       : 'border-white/15 bg-white/[0.05]',
               )}
             >
@@ -68,14 +70,24 @@ export function CommentaryFeed({
 
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-white">
-                    {ball.bowlerName ?? 'Bowler'} to {ball.batterName ?? 'Batter'}
-                    {ball.score ? (
-                      <span className="tabular-nums ml-2 font-semibold text-[#FDE047]">
-                        · {ball.score.runs}/{ball.score.wickets}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-white">
+                      {ball.bowlerName ?? 'Bowler'} to {ball.batterName ?? 'Batter'}
+                      {ball.score ? (
+                        <span className="tabular-nums ml-2 font-semibold text-[#FDE047]">
+                          · {ball.score.runs}/{ball.score.wickets}
+                        </span>
+                      ) : null}
+                    </p>
+                    {hype.isBigMoment ? (
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#0A0A0A]"
+                        style={{ backgroundColor: hype.accentColor }}
+                      >
+                        {hype.tag}
                       </span>
                     ) : null}
-                  </p>
+                  </div>
                   <div className="flex items-center gap-2">
                     {status === 'generated' ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#FDE047]/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FDE047]">
@@ -92,8 +104,8 @@ export function CommentaryFeed({
                         Verified · AI Unavailable
                       </span>
                     )}
-                    <span className="text-[10px] text-[#A3A3A3]">
-                      {formatRelativeTime(ball.timestamp)}
+                    <span className="tabular-nums text-[10px] text-[#A3A3A3]">
+                      {formatIST(ball.timestamp)}
                     </span>
                   </div>
                 </div>

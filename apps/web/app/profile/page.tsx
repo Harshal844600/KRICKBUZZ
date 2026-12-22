@@ -102,7 +102,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 pb-28 pt-24 md:px-6 md:pt-32">
+    <div className="mx-auto max-w-5xl space-y-8 px-4 pb-28 pt-28 md:px-6 md:pt-36">
       <div className="glass-panel-dark flex flex-col justify-between gap-6 p-6 sm:flex-row sm:items-center md:p-8">
         <div className="flex items-center gap-5">
           <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-[#FDE047] text-3xl font-black text-[#0A0A0A]">

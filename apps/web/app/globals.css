@@ -44,6 +44,24 @@ body {
   .liquid-blob {
     border-radius: 62% 38% 46% 54% / 60% 63% 37% 40%;
   }
+  .stadium-floodlight {
+    background-image:
+      radial-gradient(600px 300px at 15% -5%, rgba(253, 224, 71, 0.16), transparent 65%),
+      radial-gradient(560px 280px at 85% -5%, rgba(249, 115, 22, 0.11), transparent 65%),
+      radial-gradient(680px 320px at 50% 100%, rgba(34, 197, 94, 0.08), transparent 65%);
+  }
+  .pitch-stripes {
+    background-image: repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 36px,
+      transparent 36px,
+      transparent 72px
+    );
+  }
+  .tricolor-hairline {
+    background-image: linear-gradient(90deg, #F97316 0%, #FFFFFF 50%, #22C55E 100%);
+  }
 }
 
 /* Custom sleek dark scrollbar */

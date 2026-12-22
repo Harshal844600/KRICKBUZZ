@@ -2,11 +2,16 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Volume2, VolumeX, Zap } from 'lucide-react';
+import { Volume2, VolumeX, Zap, Drum } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { playAppealTone, playBatCrack, playStumpRattle } from './cricket-audio';
+import {
+  playAppealTone,
+  playBatCrack,
+  playDholBeat,
+  playStumpRattle,
+} from './cricket-audio';
 
-type ReactionKey = 'six' | 'four' | 'appeal' | 'wicket';
+type ReactionKey = 'six' | 'four' | 'appeal' | 'wicket' | 'dhol';
 
 interface Burst {
   id: number;
@@ -22,19 +27,21 @@ const REACTIONS: Array<{
   color: string;
   bg: string;
 }> = [
-  { key: 'six', label: 'SIX!', badge: '6', color: '#0A0A0A', bg: 'bg-[#FDE047] text-[#0A0A0A]' },
-  { key: 'four', label: 'FOUR!', badge: '4', color: '#0A0A0A', bg: 'bg-[#22C55E] text-[#0A0A0A]' },
+  { key: 'six', label: 'CHAKKA!', badge: '6', color: '#0A0A0A', bg: 'bg-[#FDE047] text-[#0A0A0A]' },
+  { key: 'four', label: 'CHAUKA!', badge: '4', color: '#0A0A0A', bg: 'bg-[#22C55E] text-[#0A0A0A]' },
   { key: 'appeal', label: 'HOWZAT!', badge: '!', color: '#FFFFFF', bg: 'bg-[#60A5FA]/25 text-[#BFDBFE] border border-[#60A5FA]/40' },
-  { key: 'wicket', label: 'OUT!', badge: 'W', color: '#FFFFFF', bg: 'bg-[#EF4444] text-white' },
+  { key: 'wicket', label: 'TIMBER!', badge: 'W', color: '#FFFFFF', bg: 'bg-[#EF4444] text-white' },
+  { key: 'dhol', label: 'DHOL!', badge: '🥁', color: '#FFFFFF', bg: 'bg-[#F97316] text-white' },
 ];
 
 export function CrowdPulseBar({ className }: { className?: string }) {
-  const [energy, setEnergy] = useState(38);
+  const [energy, setEnergy] = useState(42);
   const [counts, setCounts] = useState<Record<ReactionKey, number>>({
     six: 0,
     four: 0,
     appeal: 0,
     wicket: 0,
+    dhol: 0,
   });
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [soundOn, setSoundOn] = useState(false);
@@ -47,6 +54,7 @@ export function CrowdPulseBar({ className }: { className?: string }) {
       if (key === 'six') playBatCrack('six');
       else if (key === 'four') playBatCrack('four');
       else if (key === 'wicket') playStumpRattle();
+      else if (key === 'dhol') playDholBeat();
       else playAppealTone();
     }
 
@@ -90,7 +98,7 @@ export function CrowdPulseBar({ className }: { className?: string }) {
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-1 inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-[#FDE047]">
           <Zap className="h-3.5 w-3.5" />
-          Crowd Pulse
+          Stadium Shor
         </span>
         {REACTIONS.map((r) => (
           <motion.button
@@ -101,8 +109,16 @@ export function CrowdPulseBar({ className }: { className?: string }) {
             onClick={() =>
               trigger(
                 r.key,
-                r.label,
-                r.key === 'six' ? '#FDE047' : r.key === 'four' ? '#22C55E' : r.key === 'wicket' ? '#EF4444' : '#60A5FA',
+                r.key === 'dhol' ? 'DHAM DHAM!' : r.label,
+                r.key === 'six'
+                  ? '#FDE047'
+                  : r.key === 'four'
+                    ? '#22C55E'
+                    : r.key === 'wicket'
+                      ? '#EF4444'
+                      : r.key === 'dhol'
+                        ? '#F97316'
+                        : '#60A5FA',
               )
             }
             aria-label={`Cheer ${r.label}`}
@@ -111,7 +127,11 @@ export function CrowdPulseBar({ className }: { className?: string }) {
               r.bg,
             )}
           >
-            <span className="tabular-nums">{r.badge}</span>
+            {r.key === 'dhol' ? (
+              <Drum className="h-3.5 w-3.5" />
+            ) : (
+              <span className="tabular-nums">{r.badge}</span>
+            )}
             <span>{r.label}</span>
             {counts[r.key] > 0 ? (
               <span className="tabular-nums ml-0.5 rounded-full bg-black/20 px-1.5 text-[9px]">
@@ -131,14 +151,7 @@ export function CrowdPulseBar({ className }: { className?: string }) {
             <motion.div
               animate={{ width: `${energy}%` }}
               transition={{ type: 'spring', stiffness: 180, damping: 20 }}
-              className={cn(
-                'h-full rounded-full',
-                energy > 75
-                  ? 'bg-[#EF4444]'
-                  : energy > 50
-                    ? 'bg-[#FDE047]'
-                    : 'bg-[#22C55E]',
-              )}
+              className="h-full rounded-full bg-gradient-to-r from-[#F97316] via-[#FDE047] to-[#22C55E]"
             />
           </div>
           <span className="tabular-nums w-8 text-right text-[10px] font-black text-white">

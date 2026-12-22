@@ -10,7 +10,7 @@ export default function PredictionsPage() {
   const demo = useLiveMatchStore((s) => s.matches['demo']);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 pb-28 pt-24 md:px-6 md:pt-32">
+    <div className="mx-auto max-w-5xl space-y-6 px-4 pb-28 pt-28 md:px-6 md:pt-36">
       <div>
         <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#FDE047]">
           Interactive Over Game

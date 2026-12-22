@@ -39,7 +39,7 @@ export function Navbar() {
   return (
     <>
       {/* Desktop Floating Glass Navigation */}
-      <header className="fixed inset-x-0 top-4 z-50 hidden px-6 md:flex md:justify-center">
+      <header className="fixed inset-x-0 top-11 z-50 hidden px-6 md:flex md:justify-center">
         <nav
           aria-label="Primary navigation"
           className={cn(

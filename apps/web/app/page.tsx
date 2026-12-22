@@ -35,7 +35,7 @@ export default function HomePage() {
       {/* ================================================================= */}
       {/* HYPER-SATURATED CYBER YELLOW LIQUID HERO                          */}
       {/* ================================================================= */}
-      <section className="relative overflow-hidden bg-[#FDE047] pb-28 pt-24 text-[#0A0A0A] md:pb-40 md:pt-36">
+      <section className="pitch-stripes relative overflow-hidden bg-[#FDE047] pb-28 pt-28 text-[#0A0A0A] md:pb-40 md:pt-40">
         {/* Organic animated liquid shapes */}
         <div
           aria-hidden="true"
@@ -55,7 +55,7 @@ export default function HomePage() {
           >
             <span className="inline-flex items-center gap-2 rounded-full bg-[#0A0A0A] px-4 py-2 text-[11px] font-black uppercase tracking-[0.18em] text-[#FDE047]">
               <span className="h-2 w-2 rounded-full bg-[#EF4444] animate-pulse-live" />
-              Live Ball Stream Active
+              India&apos;s Live Cricket Arena · IST
             </span>
 
             <h1 className="mt-6 text-[56px] font-black uppercase leading-[0.92] tracking-[-0.045em] text-[#0A0A0A] sm:text-[76px] lg:text-[92px]">
@@ -66,8 +66,13 @@ export default function HomePage() {
               THE WAIT.
             </h1>
 
-            <p className="mt-6 max-w-lg text-base font-semibold leading-relaxed text-[#0A0A0A]/80 sm:text-lg">
-              Every ball. Every moment. Every prediction. Experience cricket in real time.
+            <p className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#0A0A0A]/20 bg-[#0A0A0A]/[0.06] px-4 py-1.5 text-xs font-black uppercase tracking-[0.16em] text-[#0A0A0A]">
+              Har Ball. Har Six. Har Fan.
+            </p>
+
+            <p className="mt-4 max-w-lg text-base font-semibold leading-relaxed text-[#0A0A0A]/80 sm:text-lg">
+              Every ball, every chauka, every chakka, every prediction — streamed with
+              stadium-night energy from Mumbai to Bengaluru in real time.
             </p>
 
             <div className="mt-9 flex flex-wrap items-center gap-4">
@@ -176,6 +181,39 @@ export default function HomePage() {
             d="M0,48 C240,120 480,0 720,64 C960,128 1200,16 1440,56 L1440,120 L0,120 Z"
           />
         </svg>
+      </section>
+
+      {/* ================================================================= */}
+      {/* INDIAN STADIUM CITIES STRIP                                       */}
+      {/* ================================================================= */}
+      <section className="mx-auto max-w-6xl px-6 pb-8 pt-6">
+        <div className="tricolor-hairline mb-6 h-[2px] w-full rounded-full opacity-60" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            { city: 'Mumbai', club: 'Mavericks', tag: 'Wankhede Vibes', color: '#FDE047' },
+            { city: 'Bengaluru', club: 'Blaze', tag: 'Chinnaswamy Roar', color: '#EF4444' },
+            { city: 'Chennai', club: 'Chargers', tag: 'Whistle Arena', color: '#FACC15' },
+            { city: 'Kolkata', club: 'Kings', tag: 'Eden Nights', color: '#A855F7' },
+            { city: 'Delhi', club: 'Dynamos', tag: 'Capital Blitz', color: '#60A5FA' },
+            { city: 'Hyderabad', club: 'Hawks', tag: 'Deccan Thunder', color: '#F97316' },
+          ].map((hub) => (
+            <Link
+              key={hub.city}
+              href="/matches"
+              className="group rounded-3xl border border-white/10 bg-white/[0.04] p-4 transition hover:border-[#FDE047]/50 hover:bg-white/[0.08]"
+            >
+              <span
+                className="block h-2 w-8 rounded-full transition-all group-hover:w-12"
+                style={{ backgroundColor: hub.color }}
+              />
+              <p className="mt-3 text-sm font-black uppercase tracking-tight text-white">
+                {hub.city}
+              </p>
+              <p className="text-[11px] font-bold text-[#FDE047]">{hub.club}</p>
+              <p className="mt-0.5 text-[10px] text-[#A3A3A3]">{hub.tag}</p>
+            </Link>
+          ))}
+        </div>
       </section>
 
       {/* ================================================================= */}

@@ -11,6 +11,7 @@ import { useToastStore } from '@/stores/toast-store';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatRelativeTime } from '@/lib/utils';
+import { STADIUM_CHANT_CHIPS } from '@/lib/india-cricket';
 
 export function FanChat({
   matchId,
@@ -36,13 +37,12 @@ export function FanChat({
     }
   }, [messages.length]);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!token || !text.trim()) return;
+  async function sendText(raw: string) {
+    if (!token || !raw.trim()) return;
     setSending(true);
     setInlineError(null);
     try {
-      const { message } = await api.sendChat(matchId, token, text.trim());
+      const { message } = await api.sendChat(matchId, token, raw.trim());
       addChatMessage(matchId, message);
       setText('');
     } catch (err) {
@@ -59,6 +59,11 @@ export function FanChat({
     } finally {
       setSending(false);
     }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await sendText(text);
   }
 
   return (
@@ -129,25 +134,40 @@ export function FanChat({
         ) : null}
 
         {user ? (
-          <form onSubmit={handleSubmit} className="flex items-center gap-2">
-            <Input
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="React to the delivery… (5 msgs / 10s)"
-              maxLength={400}
-              aria-label="Chat message"
-              className="h-11 rounded-full"
-            />
-            <Button
-              type="submit"
-              size="icon"
-              disabled={sending || !text.trim()}
-              aria-label="Send message"
-              className="h-11 w-11 shrink-0"
-            >
-              <Send className="h-4 w-4" />
-            </Button>
-          </form>
+          <div className="space-y-2.5">
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+              {STADIUM_CHANT_CHIPS.map((chant) => (
+                <button
+                  key={chant}
+                  type="button"
+                  disabled={sending}
+                  onClick={() => void sendText(chant)}
+                  className="shrink-0 rounded-full border border-[#FDE047]/30 bg-[#FDE047]/10 px-2.5 py-1 text-[10px] font-bold text-[#FDE047] transition hover:bg-[#FDE047] hover:text-[#0A0A0A] disabled:opacity-50"
+                >
+                  {chant}
+                </button>
+              ))}
+            </div>
+            <form onSubmit={handleSubmit} className="flex items-center gap-2">
+              <Input
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Join the chai-time banter… (5 msgs / 10s)"
+                maxLength={400}
+                aria-label="Chat message"
+                className="h-11 rounded-full"
+              />
+              <Button
+                type="submit"
+                size="icon"
+                disabled={sending || !text.trim()}
+                aria-label="Send message"
+                className="h-11 w-11 shrink-0"
+              >
+                <Send className="h-4 w-4" />
+              </Button>
+            </form>
+          </div>
         ) : (
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs text-[#A3A3A3]">Log in to join the live chat.</span>

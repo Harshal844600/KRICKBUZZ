@@ -39,7 +39,7 @@ export function LiveMatchCentre({ matchId }: { matchId: string }) {
 
   if (!bucket?.scoreboard) {
     return (
-      <div className="mx-auto max-w-7xl space-y-6 px-4 pb-28 pt-20 md:px-6 md:pt-28">
+      <div className="mx-auto max-w-7xl space-y-6 px-4 pb-28 pt-28 md:px-6 md:pt-36">
         <Skeleton className="h-64 w-full rounded-[32px]" />
         <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
           <Skeleton className="h-96 w-full rounded-[32px]" />
@@ -50,7 +50,7 @@ export function LiveMatchCentre({ matchId }: { matchId: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-28 pt-20 md:px-6 md:pt-28">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-28 pt-28 md:px-6 md:pt-36">
       <Scoreboard
         scoreboard={bucket.scoreboard}
         recentBalls={bucket.balls}

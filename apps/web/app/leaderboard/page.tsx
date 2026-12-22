@@ -11,7 +11,7 @@ export default function LeaderboardPage() {
   const user = useAuthStore((s) => s.user);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 pb-28 pt-24 md:px-6 md:pt-32">
+    <div className="mx-auto max-w-5xl space-y-8 px-4 pb-28 pt-28 md:px-6 md:pt-36">
       <div>
         <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#FDE047]">
           Live Standings
