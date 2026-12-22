@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Calendar,
   X,
+  Gamepad2,
 } from 'lucide-react';
 import { useUiStore } from '@/stores/ui-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -59,6 +60,13 @@ export function CommandPalette() {
       subtitle: 'Watch ball-by-ball WebSocket feed, Wagon Wheel & chat',
       icon: Radio,
       run: () => router.push('/live'),
+    },
+    {
+      id: 'play',
+      label: 'Play Super Over Arcade',
+      subtitle: 'Time your swing against yorkers, bouncers & spin',
+      icon: Gamepad2,
+      run: () => router.push('/play'),
     },
     {
       id: 'matches',
