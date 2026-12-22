@@ -8,6 +8,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register';
 import { CommandPalette } from '@/components/layout/command-palette';
 import { BatBallClickFx } from '@/components/layout/bat-ball-click-fx';
+import { QuickDock } from '@/components/layout/quick-dock';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -38,6 +39,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <ServiceWorkerRegister />
         <BatBallClickFx />
         <CommandPalette />
+        <QuickDock />
         {children}
         <Toaster />
       </MotionConfig>

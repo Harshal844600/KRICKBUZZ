@@ -20,6 +20,7 @@ import { Scoreboard } from '@/components/match/scoreboard';
 import { AskTheMatch } from '@/components/ask/ask-the-match';
 import { HeroPitchInteractive } from '@/components/landing/hero-pitch-interactive';
 import { T20ScoresHub } from '@/components/match/t20-scores-hub';
+import { CricketTrivia } from '@/components/arcade/cricket-trivia';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -360,6 +361,13 @@ export default function HomePage() {
           </div>
           <AskTheMatch matchId="demo" />
         </div>
+      </section>
+
+      {/* ================================================================= */}
+      {/* INTERACTIVE CRICKET IQ QUIZ                                       */}
+      {/* ================================================================= */}
+      <section className="mx-auto max-w-6xl px-6 py-10">
+        <CricketTrivia />
       </section>
 
       {/* ================================================================= */}
