@@ -101,6 +101,28 @@ export function createMatchesRouter(deps: MatchRouterDeps): Router {
     }),
   );
 
+  // GET /api/matches/real/:cricApiId/scorecard — full real batting/bowling scorecard
+  router.get(
+    '/real/:cricApiId/scorecard',
+    asyncHandler(async (req, res) => {
+      const cricApiId = paramId(req.params.cricApiId);
+      if (!deps.liveFeedService.isConfigured()) {
+        res.status(503).json({
+          error: 'CRICKETDATA_API_KEY is not configured; add it to .env for full real scorecards.',
+          code: 'LIVE_FEED_UNCONFIGURED',
+          scorecard: null,
+        });
+        return;
+      }
+      const scorecard = await deps.liveFeedService.fetchRealScorecard(cricApiId);
+      if (!scorecard) {
+        res.status(404).json({ error: 'Scorecard not available yet', scorecard: null });
+        return;
+      }
+      res.status(200).json({ scorecard });
+    }),
+  );
+
   // GET /api/matches/:id (full authoritative scoreboard)
   router.get(
     '/:id',

@@ -30,6 +30,38 @@ export interface LiveFeedSquad {
   players: Array<{ id: string; name: string; role: string }>;
 }
 
+export interface LiveFeedScorecardInning {
+  inning: string;
+  batting: Array<{
+    name: string;
+    dismissal: string;
+    r: number;
+    b: number;
+    fours: number;
+    sixes: number;
+    sr: number;
+  }>;
+  bowling: Array<{
+    name: string;
+    o: string;
+    m: number;
+    r: number;
+    w: number;
+    eco: number;
+  }>;
+  totals?: { r: number; w: number; o: string };
+}
+
+export interface LiveFeedScorecard {
+  id: string;
+  name: string;
+  status: string;
+  venue: string;
+  toss?: string | null;
+  score: Array<{ r: number; w: number; o: number; inning: string }>;
+  innings: LiveFeedScorecardInning[];
+}
+
 const RSS_FEED_URL = 'https://static.cricinfo.com/rss/livescores.xml';
 const RSS_TTL_MS = 120_000; // Respects feed <ttl>2</ttl> (2 minutes)
 
@@ -207,6 +239,7 @@ export class LiveCricketFeedService {
   private cricApiCache: { expiresAt: number; matches: MatchListItem[] } | null = null;
   private rssCache: { expiresAt: number; matches: MatchListItem[]; pubDate: string | null } | null = null;
   private squadCache = new Map<string, { expiresAt: number; squads: LiveFeedSquad[] }>();
+  private scorecardCache = new Map<string, { expiresAt: number; scorecard: LiveFeedScorecard }>();
 
   constructor(private readonly config: AppConfig) {}
 
@@ -382,6 +415,96 @@ export class LiveCricketFeedService {
       return squads;
     } catch {
       return [];
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async fetchRealScorecard(cricApiMatchId: string): Promise<LiveFeedScorecard | null> {
+    if (!this.config.cricketDataApiKey) return null;
+    const now = Date.now();
+    const cached = this.scorecardCache.get(cricApiMatchId);
+    if (cached && cached.expiresAt > now) return cached.scorecard;
+
+    const url = `https://api.cricapi.com/v1/match_scorecard?apikey=${encodeURIComponent(this.config.cricketDataApiKey)}&id=${encodeURIComponent(cricApiMatchId)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) return null;
+      const json = (await res.json()) as {
+        status?: string;
+        data?: {
+          id?: string;
+          name?: string;
+          status?: string;
+          venue?: string;
+          tossWinner?: string;
+          tossChoice?: string;
+          score?: Array<{ r: number; w: number; o: number; inning: string }>;
+          scorecard?: Array<{
+            inning?: string;
+            batting?: Array<{
+              batsman?: { name?: string };
+              ['dismissal-text']?: string;
+              r?: number;
+              b?: number;
+              ['4s']?: number;
+              ['6s']?: number;
+              sr?: number;
+            }>;
+            bowling?: Array<{
+              bowler?: { name?: string };
+              o?: number | string;
+              m?: number;
+              r?: number;
+              w?: number;
+              eco?: number;
+            }>;
+            totals?: { R?: number; W?: number; O?: number | string };
+          }>;
+        };
+      };
+      if (json.status !== 'success' || !json.data) return null;
+      const d = json.data;
+      const scorecard: LiveFeedScorecard = {
+        id: d.id ?? cricApiMatchId,
+        name: d.name ?? 'Live Match',
+        status: d.status ?? '',
+        venue: d.venue ?? 'International Venue',
+        toss:
+          d.tossWinner && d.tossChoice
+            ? `${d.tossWinner} won the toss and opted to ${d.tossChoice}`
+            : null,
+        score: d.score ?? [],
+        innings: (d.scorecard ?? []).map((sc) => ({
+          inning: sc.inning ?? 'Innings',
+          batting: (sc.batting ?? []).map((b) => ({
+            name: b.batsman?.name ?? 'Batter',
+            dismissal: b['dismissal-text'] ?? 'not out',
+            r: Number(b.r ?? 0),
+            b: Number(b.b ?? 0),
+            fours: Number(b['4s'] ?? 0),
+            sixes: Number(b['6s'] ?? 0),
+            sr: Number(b.sr ?? 0),
+          })),
+          bowling: (sc.bowling ?? []).map((bw) => ({
+            name: bw.bowler?.name ?? 'Bowler',
+            o: String(bw.o ?? '0'),
+            m: Number(bw.m ?? 0),
+            r: Number(bw.r ?? 0),
+            w: Number(bw.w ?? 0),
+            eco: Number(bw.eco ?? 0),
+          })),
+          totals: sc.totals
+            ? { r: Number(sc.totals.R ?? 0), w: Number(sc.totals.W ?? 0), o: String(sc.totals.O ?? '0') }
+            : undefined,
+        })),
+      };
+      this.scorecardCache.set(cricApiMatchId, { expiresAt: now + 30_000, scorecard });
+      return scorecard;
+    } catch {
+      return null;
     } finally {
       clearTimeout(timer);
     }

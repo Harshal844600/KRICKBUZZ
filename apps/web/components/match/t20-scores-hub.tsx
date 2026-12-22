@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -15,11 +16,14 @@ import {
   Users,
   AlertCircle,
   ExternalLink,
+  ClipboardList,
+  RefreshCw,
 } from 'lucide-react';
 import type { MatchListItem, MatchStatus } from '@krikbuzz/shared';
 import { api } from '@/lib/api';
 import { useLiveMatchStore } from '@/stores/live-match-store';
 import { useToastStore } from '@/stores/toast-store';
+import { formatIST } from '@/lib/india-cricket';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/input';
@@ -58,23 +62,323 @@ function formatCountdown(iso: string | null | undefined, nowMs: number): string 
   const hrs = Math.floor(diff / 3_600_000);
   const mins = Math.floor((diff % 3_600_000) / 60_000);
   if (hrs >= 24) {
-    const days = Math.floor(hrs / 24);
-    return `Starts in ${days}d ${hrs % 24}h`;
+    return `Starts in ${Math.floor(hrs / 24)}d ${hrs % 24}h`;
   }
   if (hrs > 0) return `Starts in ${hrs}h ${mins}m`;
   return `Starts in ${Math.max(1, mins)}m`;
 }
 
+/** Parses team scores like "SA-W 67/1*  ·  IND-W 378/5" for visual dashboard bars. */
+function parseScoreSides(summaryScore: string | null | undefined): Array<{
+  label: string;
+  runs: number;
+  wickets: string;
+  batting: boolean;
+}> {
+  if (!summaryScore) return [];
+  return summaryScore
+    .split('·')
+    .map((part) => part.trim())
+    .map((part) => {
+      const m = part.match(/^([A-Z0-9-]+)\s+(\d+)(?:\/(\d+))?(\*?)/i);
+      if (!m) return null;
+      return {
+        label: m[1]!,
+        runs: Number(m[2]!),
+        wickets: m[3] ?? '0',
+        batting: m[4] === '*',
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+}
+
+function InlineScorecardPanel({
+  match,
+  updatedAt,
+  onViewSquad,
+}: {
+  match: MatchListItem;
+  updatedAt?: string | null;
+  onViewSquad: (id: string) => void;
+}) {
+  const isRealApi = match.id.startsWith('real:');
+  const isRealRss = match.id.startsWith('rss:');
+  const rawRealId = isRealApi ? match.id.slice(5) : null;
+
+  const realCardQuery = useQuery({
+    queryKey: ['real-scorecard', rawRealId],
+    queryFn: () => api.getRealScorecard(rawRealId!),
+    enabled: Boolean(rawRealId),
+    refetchInterval: 30_000,
+  });
+
+  const parsedSides = parseScoreSides(match.summaryScore);
+  const maxRuns = Math.max(1, ...parsedSides.map((s) => s.runs));
+  const [innTab, setInnTab] = useState(0);
+
+  useEffect(() => {
+    setInnTab(0);
+  }, [match.id]);
+
+  return (
+    <motion.section
+      key={match.id}
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+      aria-label="Live inline scorecard"
+      className="overflow-hidden rounded-[32px] border border-[#FDE047]/45 bg-gradient-to-br from-[#191919] via-[#111111] to-[#0A0A0A] p-6 shadow-glass md:p-7"
+    >
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={match.status === 'live' ? 'cyber' : 'info'}>
+              <ClipboardList className="h-3 w-3" />
+              {match.status === 'live' ? 'Live Scorecard' : 'Match Scorecard'}
+            </Badge>
+            {match.sourceLabel ? <Badge variant="success">{match.sourceLabel}</Badge> : null}
+            {updatedAt ? (
+              <span className="tabular-nums text-[10px] font-bold uppercase tracking-wider text-[#A3A3A3]">
+                Updated {formatIST(updatedAt)}
+              </span>
+            ) : null}
+          </div>
+          <h3 className="mt-2 text-xl font-black uppercase tracking-tight text-white sm:text-2xl">
+            {match.name}
+          </h3>
+          {match.resultText ? (
+            <p className="mt-0.5 text-xs font-bold text-[#FDE047]">{match.resultText}</p>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {isRealApi && rawRealId ? (
+            <Button size="sm" variant="glass" onClick={() => onViewSquad(rawRealId)}>
+              <Users className="h-3.5 w-3.5" /> Full Squad
+            </Button>
+          ) : null}
+          {isRealRss && match.externalUrl ? (
+            <Button asChild size="sm" variant="outline">
+              <a href={match.externalUrl} target="_blank" rel="noopener noreferrer">
+                ESPNcricinfo Details <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Real CricketData API Full Batting / Bowling Tables */}
+      {isRealApi ? (
+        realCardQuery.isLoading ? (
+          <div className="mt-5 flex items-center gap-2 text-xs text-[#A3A3A3]">
+            <RefreshCw className="h-4 w-4 animate-spin text-[#FDE047]" />
+            Loading full player batting &amp; bowling scorecard…
+          </div>
+        ) : realCardQuery.data?.scorecard && realCardQuery.data.scorecard.innings.length > 0 ? (
+          <div className="mt-5 space-y-5">
+            {realCardQuery.data.scorecard.toss ? (
+              <p className="text-xs text-[#A3A3A3]">{realCardQuery.data.scorecard.toss}</p>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              {realCardQuery.data.scorecard.innings.map((inn, i) => (
+                <button
+                  key={inn.inning}
+                  type="button"
+                  onClick={() => setInnTab(i)}
+                  className={cn(
+                    'rounded-full px-4 py-1.5 text-xs font-black uppercase tracking-wider transition',
+                    innTab === i
+                      ? 'bg-[#FDE047] text-[#0A0A0A]'
+                      : 'border border-white/15 bg-white/[0.06] text-white/80 hover:text-white',
+                  )}
+                >
+                  {inn.inning}
+                  {inn.totals ? ` · ${inn.totals.r}/${inn.totals.w} (${inn.totals.o})` : ''}
+                </button>
+              ))}
+            </div>
+
+            {(() => {
+              const active =
+                realCardQuery.data.scorecard.innings[innTab] ??
+                realCardQuery.data.scorecard.innings[0]!;
+              return (
+                <div className="grid gap-5 lg:grid-cols-2">
+                  {/* Batting */}
+                  <div className="overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.03]">
+                    <table className="w-full min-w-[400px] text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-white/10 text-[10px] font-bold uppercase tracking-wider text-[#FDE047]">
+                          <th className="px-4 py-2.5">Batter</th>
+                          <th className="px-2 py-2.5 text-right">R</th>
+                          <th className="px-2 py-2.5 text-right">B</th>
+                          <th className="px-2 py-2.5 text-right">4s</th>
+                          <th className="px-2 py-2.5 text-right">6s</th>
+                          <th className="px-4 py-2.5 text-right">SR</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.06]">
+                        {active.batting.map((b, i) => (
+                          <tr key={`${b.name}-${i}`}>
+                            <td className="px-4 py-2.5">
+                              <p className="font-bold text-white">{b.name}</p>
+                              <p className="text-[10px] text-[#A3A3A3]">{b.dismissal}</p>
+                            </td>
+                            <td className="tabular-nums px-2 py-2.5 text-right font-black text-white">
+                              {b.r}
+                            </td>
+                            <td className="tabular-nums px-2 py-2.5 text-right text-[#A3A3A3]">
+                              {b.b}
+                            </td>
+                            <td className="tabular-nums px-2 py-2.5 text-right text-[#A3A3A3]">
+                              {b.fours}
+                            </td>
+                            <td className="tabular-nums px-2 py-2.5 text-right text-[#A3A3A3]">
+                              {b.sixes}
+                            </td>
+                            <td className="tabular-nums px-4 py-2.5 text-right font-bold text-[#FDE047]">
+                              {b.sr.toFixed(1)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Bowling */}
+                  <div className="overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.03]">
+                    <table className="w-full min-w-[360px] text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-white/10 text-[10px] font-bold uppercase tracking-wider text-[#FDE047]">
+                          <th className="px-4 py-2.5">Bowler</th>
+                          <th className="px-2 py-2.5 text-right">O</th>
+                          <th className="px-2 py-2.5 text-right">M</th>
+                          <th className="px-2 py-2.5 text-right">R</th>
+                          <th className="px-2 py-2.5 text-right">W</th>
+                          <th className="px-4 py-2.5 text-right">ECO</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.06]">
+                        {active.bowling.map((bw, i) => (
+                          <tr key={`${bw.name}-${i}`}>
+                            <td className="px-4 py-2.5 font-bold text-white">{bw.name}</td>
+                            <td className="tabular-nums px-2 py-2.5 text-right text-white/85">
+                              {bw.o}
+                            </td>
+                            <td className="tabular-nums px-2 py-2.5 text-right text-[#A3A3A3]">
+                              {bw.m}
+                            </td>
+                            <td className="tabular-nums px-2 py-2.5 text-right text-[#A3A3A3]">
+                              {bw.r}
+                            </td>
+                            <td className="tabular-nums px-2 py-2.5 text-right font-black text-[#FDE047]">
+                              {bw.w}
+                            </td>
+                            <td className="tabular-nums px-4 py-2.5 text-right text-white/85">
+                              {bw.eco.toFixed(2)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        ) : (
+          <p className="mt-5 text-xs text-[#A3A3A3]">
+            Detailed player scorecard is not published yet for this fixture.
+          </p>
+        )
+      ) : (
+        /* Live Visual Scorecard Summary for ESPNcricinfo RSS matches */
+        <div className="mt-5 space-y-4">
+          {parsedSides.length > 0 ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              {parsedSides.map((s) => {
+                const pct = Math.max(8, Math.round((s.runs / maxRuns) * 100));
+                return (
+                  <div
+                    key={s.label}
+                    className={cn(
+                      'rounded-3xl border p-5',
+                      s.batting
+                        ? 'border-[#FDE047]/55 bg-[#FDE047]/10'
+                        : 'border-white/15 bg-white/[0.04]',
+                    )}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black uppercase tracking-[0.16em] text-white/85">
+                        {s.label}
+                      </span>
+                      {s.batting ? (
+                        <span className="rounded-full bg-[#FDE047] px-2.5 py-0.5 text-[9px] font-black uppercase text-[#0A0A0A]">
+                          ● Batting
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-bold uppercase text-[#A3A3A3]">
+                          Innings
+                        </span>
+                      )}
+                    </div>
+                    <p className="tabular-nums mt-2 text-5xl font-black text-white">
+                      {s.runs}
+                      <span className="text-[#FDE047]">/{s.wickets}</span>
+                    </p>
+                    <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${pct}%` }}
+                        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+                        className={cn(
+                          'h-full rounded-full',
+                          s.batting ? 'bg-[#FDE047]' : 'bg-[#22C55E]',
+                        )}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-white/15 p-6 text-center text-xs text-[#A3A3A3]">
+              Match has not started yet — live scores will appear right here as soon as the toss and first innings begin.
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-[11px] text-[#A3A3A3]">
+            <span>
+              Individual batting &amp; bowling tables appear right inside this panel automatically when{' '}
+              <code className="rounded bg-black/40 px-1.5 py-0.5 text-[#FDE047]">CRICKETDATA_API_KEY</code>{' '}
+              is added to <code className="rounded bg-black/40 px-1.5 py-0.5">.env</code>.
+            </span>
+            <Link href="/live" className="shrink-0 font-black uppercase text-[#FDE047] hover:underline">
+              Try Live Ball-by-Ball Demo →
+            </Link>
+          </div>
+        </div>
+      )}
+    </motion.section>
+  );
+}
+
 function MatchCard({
   match,
+  selected,
   reminded,
   nowMs,
+  onSelect,
   onToggleRemind,
   onViewSquad,
 }: {
   match: MatchListItem;
+  selected: boolean;
   reminded: boolean;
   nowMs: number;
+  onSelect: (m: MatchListItem) => void;
   onToggleRemind: (m: MatchListItem) => void;
   onViewSquad?: (cricApiId: string) => void;
 }) {
@@ -91,38 +395,22 @@ function MatchCard({
         ) ?? demoBucket.scoreboard.innings[0]
       : null;
 
-  const inn1 = match.isDemo ? demoBucket?.scoreboard?.innings.find((i) => i.inningsNumber === 1) : null;
-  const teamAScore =
-    match.isDemo && demoBucket?.scoreboard
-      ? inn1?.battingTeamId === match.teamA.id
-        ? `${inn1.runs}/${inn1.wickets} (${inn1.overs})`
-        : liveInn?.battingTeamId === match.teamA.id
-          ? `${liveInn.runs}/${liveInn.wickets} (${liveInn.overs})`
-          : 'Yet to bat'
-      : null;
-  const teamBScore =
-    match.isDemo && demoBucket?.scoreboard
-      ? liveInn?.battingTeamId === match.teamB.id
-        ? `${liveInn.runs}/${liveInn.wickets} (${liveInn.overs})`
-        : inn1?.battingTeamId === match.teamB.id
-          ? `${inn1.runs}/${inn1.wickets} (${inn1.overs})`
-          : 'Yet to bat'
-      : null;
-
   const countdown = match.status === 'upcoming' ? formatCountdown(match.startedAt, nowMs) : null;
 
   return (
     <article
+      onClick={() => onSelect(match)}
       className={cn(
-        'group relative flex flex-col justify-between overflow-hidden rounded-[28px] border p-5 transition duration-200 hover:translate-y-[-2px]',
-        match.status === 'live'
-          ? 'border-[#FDE047]/65 bg-gradient-to-br from-[#FDE047]/15 via-[#161616] to-[#0A0A0A] shadow-glass'
-          : match.status === 'upcoming'
-            ? 'border-white/15 bg-gradient-to-br from-[#1A1A1A] to-[#0D0D0D]'
-            : 'border-[#22C55E]/30 bg-gradient-to-br from-[#22C55E]/10 via-[#151515] to-[#0A0A0A]',
+        'group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-[28px] border p-5 transition duration-200 hover:translate-y-[-2px]',
+        selected
+          ? 'border-[#FDE047] bg-gradient-to-br from-[#FDE047]/20 via-[#161616] to-[#0A0A0A] ring-2 ring-[#FDE047]/50 shadow-cyber'
+          : match.status === 'live'
+            ? 'border-[#FDE047]/50 bg-gradient-to-br from-[#FDE047]/10 via-[#161616] to-[#0A0A0A]'
+            : match.status === 'upcoming'
+              ? 'border-white/15 bg-gradient-to-br from-[#1A1A1A] to-[#0D0D0D]'
+              : 'border-[#22C55E]/30 bg-gradient-to-br from-[#22C55E]/10 via-[#151515] to-[#0A0A0A]',
       )}
     >
-      {/* Top Broadcast Metadata */}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -146,72 +434,46 @@ function MatchCard({
               )}
               {match.status === 'live' ? (isReal ? 'REAL LIVE' : 'LIVE') : match.status}
             </Badge>
-            {match.isDemo ? (
-              <Badge variant="warning">Demo Sim</Badge>
-            ) : match.sourceLabel ? (
-              <Badge variant="glass">{match.sourceLabel}</Badge>
-            ) : null}
+            {selected ? <Badge variant="cyber">Viewing</Badge> : null}
           </div>
           <span className="text-[10px] font-black uppercase tracking-[0.14em] text-[#A3A3A3]">
             {match.format}
           </span>
         </div>
 
-        {/* Teams & Scores (Broadcast Stacked Rows) */}
+        {/* Teams */}
         <div className="mt-4 space-y-2.5">
-          {[
-            { team: match.teamA, score: teamAScore, isBatting: liveInn?.battingTeamId === match.teamA.id },
-            { team: match.teamB, score: teamBScore, isBatting: liveInn?.battingTeamId === match.teamB.id },
-          ].map(({ team, score, isBatting }) => (
-            <div key={team.id} className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <span
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-[11px] font-black text-[#0A0A0A] shadow-sm"
-                  style={{
-                    backgroundColor: team.primaryColor,
-                    color: team.primaryColor.toLowerCase() === '#fde047' || team.primaryColor.toLowerCase() === '#facc15' ? '#0A0A0A' : '#FFFFFF',
-                  }}
-                >
-                  {team.shortName}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-black tracking-tight text-white">
-                    {team.name}
-                    {isBatting && match.status === 'live' ? (
-                      <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-[#FDE047]" />
-                    ) : null}
-                  </p>
-                </div>
-              </div>
-              {score ? (
-                <span
-                  className={cn(
-                    'tabular-nums shrink-0 text-sm font-black',
-                    score === 'Yet to bat' ? 'text-[11px] font-semibold text-[#A3A3A3]' : 'text-[#FDE047]',
-                  )}
-                >
-                  {score}
-                </span>
-              ) : null}
+          {[match.teamA, match.teamB].map((team) => (
+            <div key={team.id} className="flex items-center gap-3">
+              <span
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-[10px] font-black shadow-sm"
+                style={{
+                  backgroundColor: team.primaryColor,
+                  color:
+                    team.primaryColor.toLowerCase() === '#fde047' ||
+                    team.primaryColor.toLowerCase() === '#facc15'
+                      ? '#0A0A0A'
+                      : '#FFFFFF',
+                }}
+              >
+                {team.shortName}
+              </span>
+              <p className="truncate text-sm font-black tracking-tight text-white">{team.name}</p>
             </div>
           ))}
         </div>
 
-        {/* Fallback summary score for real API / archive matches */}
-        {!match.isDemo && match.summaryScore ? (
+        {/* Live Score Strip */}
+        {match.summaryScore ? (
           <p className="tabular-nums mt-3 rounded-2xl bg-white/[0.06] px-3.5 py-2 text-xs font-extrabold text-[#FDE047]">
             {match.summaryScore}
           </p>
         ) : null}
 
-        {/* Status / Venue / Kickoff Line */}
-        <div className="mt-4 space-y-1 border-t border-white/10 pt-3">
+        <div className="mt-3 space-y-1 border-t border-white/10 pt-3">
           {match.status === 'live' && liveInn ? (
             <p className="text-xs font-bold text-[#FDE047]">
-              CRR <span className="tabular-nums">{liveInn.runRate.toFixed(2)}</span>
-              {liveInn.targetRuns && liveInn.runsNeeded !== null && liveInn.runsNeeded > 0
-                ? ` · Need ${liveInn.runsNeeded} off ${liveInn.ballsRemaining} balls`
-                : ` · Cycle #${demoBucket?.scoreboard?.cycle ?? match.currentCycle} streaming live`}
+              CRR {liveInn.runRate.toFixed(2)} · Cycle #{demoBucket?.scoreboard?.cycle ?? match.currentCycle}
             </p>
           ) : match.status === 'upcoming' ? (
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -221,10 +483,6 @@ function MatchCard({
               {!isRealRss && countdown ? (
                 <span className="tabular-nums rounded-full bg-[#60A5FA]/15 px-2 py-0.5 text-[10px] font-black text-[#BFDBFE]">
                   {countdown}
-                </span>
-              ) : isRealRss ? (
-                <span className="rounded-full bg-[#22C55E]/15 px-2 py-0.5 text-[10px] font-black text-[#86EFAC]">
-                  Official Feed
                 </span>
               ) : null}
             </div>
@@ -239,68 +497,46 @@ function MatchCard({
         </div>
       </div>
 
-      {/* Action Footer */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        {match.status === 'live' ? (
-          <>
-            {isRealRss && match.externalUrl ? (
-              <Button asChild size="sm" variant="cyber">
-                <a href={match.externalUrl} target="_blank" rel="noopener noreferrer">
-                  Live Scorecard <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              </Button>
-            ) : (
-              <Button asChild size="sm" variant="cyber">
-                <Link href={isRealApi ? '/matches' : `/matches/${encodeURIComponent(match.id)}`}>
-                  Enter Live Arena <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </Button>
+      {/* Action Buttons */}
+      <div
+        className="mt-4 flex flex-wrap items-center justify-between gap-2"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <Button size="sm" variant={selected ? 'cyber' : 'outline'} onClick={() => onSelect(match)}>
+          <ClipboardList className="h-3.5 w-3.5" />
+          {selected ? 'Showing Below' : 'Scorecard'}
+        </Button>
+
+        {match.status === 'upcoming' ? (
+          <button
+            type="button"
+            onClick={() => onToggleRemind(match)}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-wider transition',
+              reminded
+                ? 'border-[#FDE047] bg-[#FDE047] text-[#0A0A0A]'
+                : 'border-white/20 bg-white/[0.06] text-white/85 hover:border-[#FDE047]/60',
             )}
-            {isRealApi && rawRealId && onViewSquad ? (
-              <Button size="sm" variant="glass" onClick={() => onViewSquad(rawRealId)}>
-                <Users className="h-3.5 w-3.5" /> Squads
-              </Button>
-            ) : (
-              <Button asChild size="sm" variant="glass">
-                <Link href="/chat">
-                  <MessageSquare className="h-3.5 w-3.5" /> Chat
-                </Link>
-              </Button>
-            )}
-          </>
-        ) : match.status === 'upcoming' ? (
-          <>
-            <button
-              type="button"
-              onClick={() => onToggleRemind(match)}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[10px] font-black uppercase tracking-wider transition',
-                reminded
-                  ? 'border-[#FDE047] bg-[#FDE047] text-[#0A0A0A]'
-                  : 'border-white/20 bg-white/[0.06] text-white/85 hover:border-[#FDE047]/60',
-              )}
-            >
-              {reminded ? <BellRing className="h-3.5 w-3.5" /> : <Bell className="h-3.5 w-3.5" />}
-              <span>{reminded ? 'Reminder Set' : 'Remind Me'}</span>
-            </button>
-            {isRealRss && match.externalUrl ? (
-              <Button asChild size="sm" variant="glass">
-                <a href={match.externalUrl} target="_blank" rel="noopener noreferrer">
-                  Match Page <ExternalLink className="h-3 w-3" />
-                </a>
-              </Button>
-            ) : (
-              <Button asChild size="sm" variant="glass">
-                <Link href={isRealApi ? '/matches' : `/matches/${encodeURIComponent(match.id)}`}>
-                  Match Info <ArrowRight className="h-3 w-3" />
-                </Link>
-              </Button>
-            )}
-          </>
+          >
+            {reminded ? <BellRing className="h-3 w-3" /> : <Bell className="h-3 w-3" />}
+            <span>{reminded ? 'Saved' : 'Remind'}</span>
+          </button>
+        ) : isRealApi && rawRealId && onViewSquad ? (
+          <Button size="sm" variant="glass" onClick={() => onViewSquad(rawRealId)}>
+            <Users className="h-3.5 w-3.5" /> Squads
+          </Button>
         ) : (
-          <Button asChild size="sm" variant="glass" className="w-full">
-            <Link href={`/matches/${encodeURIComponent(match.id)}`}>
-              View Full Scorecard <ArrowRight className="h-3.5 w-3.5" />
+          <Button asChild size="sm" variant="glass">
+            <Link href={match.isDemo ? `/matches/${encodeURIComponent(match.id)}` : '/chat'}>
+              {match.isDemo ? (
+                <>
+                  Arena <ArrowRight className="h-3 w-3" />
+                </>
+              ) : (
+                <>
+                  <MessageSquare className="h-3 w-3" /> Chat
+                </>
+              )}
             </Link>
           </Button>
         )}
@@ -311,7 +547,7 @@ function MatchCard({
 
 export function T20ScoresHub({
   compact = false,
-  heading = 'LIVE T20 SCORES & UPCOMING.',
+  heading = 'LIVE SCORES & SCORECARD.',
   showSetupBanner = true,
 }: {
   compact?: boolean;
@@ -320,6 +556,7 @@ export function T20ScoresHub({
 }) {
   const pushToast = useToastStore((s) => s.push);
   const [filter, setFilter] = useState<FilterKey>('all');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reminders, setReminders] = useState<string[]>([]);
   const [nowMs, setNowMs] = useState(0);
   const [squadMatchId, setSquadMatchId] = useState<string | null>(null);
@@ -339,7 +576,7 @@ export function T20ScoresHub({
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['matches'],
     queryFn: () => api.listMatches(),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
 
   const squadQuery = useQuery({
@@ -359,7 +596,7 @@ export function T20ScoresHub({
       }
       pushToast({
         title: exists ? 'Reminder removed' : 'Matchday reminder saved!',
-        description: exists ? m.name : `${m.name} · ${formatKickoffIST(m.startedAt)}`,
+        description: exists ? m.name : `${m.name}`,
         variant: exists ? 'default' : 'success',
       });
       return next;
@@ -367,27 +604,25 @@ export function T20ScoresHub({
   }
 
   const allMatches = data?.matches ?? [];
-  // Prefer real live matches over demo simulation when viewing the landing hub
-  const prioritized = compact
-    ? [
-        ...allMatches.filter((m) => (m.id.startsWith('rss:') || m.id.startsWith('real:')) && m.status === 'live'),
-        ...allMatches.filter((m) => (m.id.startsWith('rss:') || m.id.startsWith('real:')) && m.status === 'upcoming'),
-        ...allMatches.filter((m) => !m.id.startsWith('rss:') && !m.id.startsWith('real:')),
-      ]
-    : allMatches;
-  const filtered = prioritized.filter((m) =>
+  const filtered = allMatches.filter((m) =>
     filter === 'all' ? true : m.status === (filter as MatchStatus),
   );
   const displayList = compact ? filtered.slice(0, 6) : filtered;
   const liveCount = allMatches.filter((m) => m.status === 'live').length;
   const upcomingCount = allMatches.filter((m) => m.status === 'upcoming').length;
 
+  const selectedMatch =
+    allMatches.find((m) => m.id === selectedId) ??
+    allMatches.find((m) => m.status === 'live') ??
+    allMatches[0] ??
+    null;
+
   return (
-    <section aria-label="Live T20 scores and upcoming matches" className="space-y-6">
+    <section aria-label="Live scores and dashboard scorecard" className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#FDE047]">
-            Broadcast Match Centre · IST
+            Live Matchday Dashboard · IST
           </p>
           <h2 className="mt-1.5 text-3xl font-black uppercase tracking-tight text-white sm:text-4xl">
             {heading}
@@ -420,58 +655,41 @@ export function T20ScoresHub({
         </div>
       </div>
 
+      {/* Compact pro status ribbon */}
       {showSetupBanner && !isLoading && data?.realFeedSource === 'espncricinfo_rss' ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#22C55E]/40 bg-[#22C55E]/10 px-5 py-3 text-xs text-[#86EFAC]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-full border border-[#22C55E]/40 bg-[#22C55E]/10 px-5 py-2 text-xs text-[#86EFAC]"
         >
-          <div className="flex items-start gap-2.5">
-            <Radio className="mt-0.5 h-4 w-4 shrink-0 animate-pulse text-[#22C55E]" />
-            <span>
-              <strong>Live Real Scores Active</strong> via official ESPNcricinfo public RSS feed
-              (auto-refreshes every 2 min). Add{' '}
-              <code className="rounded bg-black/40 px-1.5 py-0.5 text-[#FDE047]">CRICKETDATA_API_KEY</code>{' '}
-              to also unlock full real-player squads &amp; ball-by-ball details.
-            </span>
-          </div>
+          <span className="inline-flex items-center gap-2 font-bold">
+            <Radio className="h-3.5 w-3.5 animate-pulse text-[#22C55E]" />
+            Live Real Scores · Auto-refreshes from ESPNcricinfo Feed
+          </span>
           {compact ? (
             <Link
               href="/matches"
               className="shrink-0 text-[11px] font-black uppercase tracking-wider text-[#FDE047] hover:underline"
             >
-              All Real Matches →
+              View All →
             </Link>
           ) : null}
         </div>
       ) : showSetupBanner && !isLoading && !data?.realFeedConfigured ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-5 py-3 text-xs text-[#FDE68A]"
+          className="flex flex-wrap items-center gap-2 rounded-3xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-5 py-2.5 text-xs text-[#FDE68A]"
         >
-          <div className="flex items-start gap-2.5">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F59E0B]" />
-            <span>
-              Showing <strong>Demo Sim</strong> &amp; showcase fixtures. Public RSS feed is temporarily
-              unreachable; add <code className="rounded bg-black/40 px-1.5 py-0.5 text-[#FDE047]">CRICKETDATA_API_KEY</code>{' '}
-              to <code className="rounded bg-black/40 px-1.5 py-0.5">.env</code> for dedicated live scores &amp; squads.
-            </span>
-          </div>
-          {compact ? (
-            <Link
-              href="/matches"
-              className="shrink-0 text-[11px] font-black uppercase tracking-wider text-[#FDE047] hover:underline"
-            >
-              Full Schedule →
-            </Link>
-          ) : null}
+          <AlertCircle className="h-4 w-4 shrink-0 text-[#F59E0B]" />
+          <span>External live feed unreachable right now — showing local demo fallback.</span>
         </div>
       ) : null}
 
+      {/* Match Cards Grid */}
       {isLoading ? (
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          <Skeleton className="h-60 rounded-[28px]" />
-          <Skeleton className="h-60 rounded-[28px]" />
-          <Skeleton className="h-60 rounded-[28px]" />
+          <Skeleton className="h-56 rounded-[28px]" />
+          <Skeleton className="h-56 rounded-[28px]" />
+          <Skeleton className="h-56 rounded-[28px]" />
         </div>
       ) : isError ? (
         <div className="glass-panel-dark p-10 text-center">
@@ -490,8 +708,10 @@ export function T20ScoresHub({
             <MatchCard
               key={m.id}
               match={m}
+              selected={selectedMatch?.id === m.id}
               reminded={reminders.includes(m.id)}
               nowMs={nowMs}
+              onSelect={(picked) => setSelectedId(picked.id)}
               onToggleRemind={toggleReminder}
               onViewSquad={setSquadMatchId}
             />
@@ -499,7 +719,19 @@ export function T20ScoresHub({
         </div>
       )}
 
-      {/* Official Live Squads Modal (for real API matches) */}
+      {/* EMBEDDED INLINE SCORECARD DIRECTLY ON THE DASHBOARD */}
+      <AnimatePresence mode="wait">
+        {selectedMatch ? (
+          <InlineScorecardPanel
+            key={selectedMatch.id}
+            match={selectedMatch}
+            updatedAt={data?.realFeedUpdatedAt ?? selectedMatch.updatedAtLabel}
+            onViewSquad={setSquadMatchId}
+          />
+        ) : null}
+      </AnimatePresence>
+
+      {/* Official Live Squads Modal (CricketData API) */}
       {squadMatchId ? (
         <div
           className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"

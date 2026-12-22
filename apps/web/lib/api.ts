@@ -115,6 +115,39 @@ export const api = {
       }>;
     }>(`/api/matches/real/${encodeURIComponent(cricApiId)}/squad`),
 
+  getRealScorecard: (cricApiId: string) =>
+    apiFetch<{
+      scorecard: {
+        id: string;
+        name: string;
+        status: string;
+        venue: string;
+        toss?: string | null;
+        score: Array<{ r: number; w: number; o: number; inning: string }>;
+        innings: Array<{
+          inning: string;
+          batting: Array<{
+            name: string;
+            dismissal: string;
+            r: number;
+            b: number;
+            fours: number;
+            sixes: number;
+            sr: number;
+          }>;
+          bowling: Array<{
+            name: string;
+            o: string;
+            m: number;
+            r: number;
+            w: number;
+            eco: number;
+          }>;
+          totals?: { r: number; w: number; o: string };
+        }>;
+      } | null;
+    }>(`/api/matches/real/${encodeURIComponent(cricApiId)}/scorecard`),
+
   getMatch: (matchId: string) =>
     apiFetch<{
       scoreboard: MatchScoreboard;
