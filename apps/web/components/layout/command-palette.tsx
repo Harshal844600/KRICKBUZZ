@@ -37,6 +37,8 @@ export function CommandPalette() {
   const toggleCommand = useUiStore((s) => s.toggleCommand);
   const soundEnabled = useUiStore((s) => s.soundEnabled);
   const toggleSound = useUiStore((s) => s.toggleSound);
+  const clickFxEnabled = useUiStore((s) => s.clickFxEnabled);
+  const toggleClickFx = useUiStore((s) => s.toggleClickFx);
   const user = useAuthStore((s) => s.user);
   const [query, setQuery] = useState('');
 
@@ -109,6 +111,13 @@ export function CommandPalette() {
       subtitle: 'Bat crack, stump rattle & dhol audio cues',
       icon: soundEnabled ? VolumeX : Volume2,
       run: () => toggleSound(),
+    },
+    {
+      id: 'click-fx',
+      label: clickFxEnabled ? 'Disable Bat-Ball Click Animation' : 'Enable Bat-Ball Click Animation',
+      subtitle: 'Swing a mini willow bat & launch a cricket ball on every click',
+      icon: Sparkles,
+      run: () => toggleClickFx(),
     },
     {
       id: 'dhol',

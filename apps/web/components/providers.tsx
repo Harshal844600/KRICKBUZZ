@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { Toaster } from '@/components/ui/toaster';
 import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register';
 import { CommandPalette } from '@/components/layout/command-palette';
+import { BatBallClickFx } from '@/components/layout/bat-ball-click-fx';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -35,6 +36,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <MotionConfig reducedMotion="user">
         <ServiceWorkerRegister />
+        <BatBallClickFx />
         <CommandPalette />
         {children}
         <Toaster />
