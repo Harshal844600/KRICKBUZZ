@@ -124,6 +124,8 @@ function sanitizeExternalCricketUrl(raw?: string): string | null {
     if (
       parsed.hostname !== 'www.espncricinfo.com' &&
       parsed.hostname !== 'espncricinfo.com' &&
+      parsed.hostname !== 'www.cricinfo.com' &&
+      parsed.hostname !== 'cricinfo.com' &&
       parsed.hostname !== 'static.cricinfo.com' &&
       !parsed.hostname.endsWith('.espncricinfo.com')
     ) {

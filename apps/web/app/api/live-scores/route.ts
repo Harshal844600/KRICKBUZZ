@@ -50,6 +50,8 @@ function safeCricinfoUrl(raw: string | undefined): string | null {
     if (
       u.hostname !== 'www.espncricinfo.com' &&
       u.hostname !== 'espncricinfo.com' &&
+      u.hostname !== 'www.cricinfo.com' &&
+      u.hostname !== 'cricinfo.com' &&
       u.hostname !== 'static.cricinfo.com' &&
       !u.hostname.endsWith('.espncricinfo.com')
     ) {
