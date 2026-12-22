@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
@@ -128,7 +128,7 @@ function InlineScorecardPanel({
       exit={{ opacity: 0, y: -8 }}
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       aria-label="Live inline scorecard"
-      className="overflow-hidden rounded-[32px] border border-[#FDE047]/45 bg-gradient-to-br from-[#191919] via-[#111111] to-[#0A0A0A] p-6 shadow-glass md:p-7"
+      className="scroll-mt-28 overflow-hidden rounded-[28px] border border-[#FDE047]/45 bg-gradient-to-br from-[#191919] via-[#111111] to-[#0A0A0A] p-4 shadow-glass sm:rounded-[32px] sm:p-6 md:p-7"
     >
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
@@ -560,6 +560,16 @@ export function T20ScoresHub({
   const [reminders, setReminders] = useState<string[]>([]);
   const [nowMs, setNowMs] = useState(0);
   const [squadMatchId, setSquadMatchId] = useState<string | null>(null);
+  const scorecardAnchorRef = useRef<HTMLDivElement | null>(null);
+
+  function selectMatch(m: MatchListItem) {
+    setSelectedId(m.id);
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setTimeout(() => {
+        scorecardAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  }
 
   useEffect(() => {
     setNowMs(Date.now());
@@ -629,7 +639,7 @@ export function T20ScoresHub({
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="no-scrollbar flex w-full flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0">
           {(
             [
               { key: 'all', label: `All (${allMatches.length})` },
@@ -643,7 +653,7 @@ export function T20ScoresHub({
               type="button"
               onClick={() => setFilter(f.key)}
               className={cn(
-                'rounded-full px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider transition',
+                'shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider transition',
                 filter === f.key
                   ? 'bg-[#FDE047] text-[#0A0A0A]'
                   : 'border border-white/15 bg-white/[0.06] text-white/75 hover:text-white',
@@ -703,44 +713,48 @@ export function T20ScoresHub({
           No matches in this filter right now.
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-2 md:gap-5 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-3">
           {displayList.map((m) => (
-            <MatchCard
-              key={m.id}
-              match={m}
-              selected={selectedMatch?.id === m.id}
-              reminded={reminders.includes(m.id)}
-              nowMs={nowMs}
-              onSelect={(picked) => setSelectedId(picked.id)}
-              onToggleRemind={toggleReminder}
-              onViewSquad={setSquadMatchId}
-            />
+            <div key={m.id} className="w-[84vw] max-w-[360px] shrink-0 snap-center md:w-auto md:max-w-none md:shrink">
+              <MatchCard
+                match={m}
+                selected={selectedMatch?.id === m.id}
+                reminded={reminders.includes(m.id)}
+                nowMs={nowMs}
+                onSelect={selectMatch}
+                onToggleRemind={toggleReminder}
+                onViewSquad={setSquadMatchId}
+              />
+            </div>
           ))}
         </div>
       )}
 
       {/* EMBEDDED INLINE SCORECARD DIRECTLY ON THE DASHBOARD */}
-      <AnimatePresence mode="wait">
-        {selectedMatch ? (
-          <InlineScorecardPanel
-            key={selectedMatch.id}
-            match={selectedMatch}
-            updatedAt={data?.realFeedUpdatedAt ?? selectedMatch.updatedAtLabel}
-            onViewSquad={setSquadMatchId}
-          />
-        ) : null}
-      </AnimatePresence>
+      <div ref={scorecardAnchorRef} className="scroll-mt-28">
+        <AnimatePresence mode="wait">
+          {selectedMatch ? (
+            <InlineScorecardPanel
+              key={selectedMatch.id}
+              match={selectedMatch}
+              updatedAt={data?.realFeedUpdatedAt ?? selectedMatch.updatedAtLabel}
+              onViewSquad={setSquadMatchId}
+            />
+          ) : null}
+        </AnimatePresence>
+      </div>
 
-      {/* Official Live Squads Modal (CricketData API) */}
+      {/* Official Live Squads Bottom Sheet (mobile) / Modal (desktop) */}
       {squadMatchId ? (
         <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-[90] flex items-end justify-center bg-black/75 backdrop-blur-md sm:items-center sm:p-4"
           onClick={() => setSquadMatchId(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[80vh] w-full max-w-2xl overflow-y-auto rounded-[32px] border border-[#22C55E]/40 bg-[#141414] p-6 shadow-glass"
+            className="max-h-[85dvh] w-full max-w-2xl overflow-y-auto rounded-t-[32px] border border-[#22C55E]/40 bg-[#141414] p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-glass sm:rounded-[32px] sm:p-6"
           >
+            <div className="mx-auto mb-3 h-1 w-12 rounded-full bg-white/20 sm:hidden" aria-hidden="true" />
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-black uppercase text-[#FDE047]">
                 Official Live Squads

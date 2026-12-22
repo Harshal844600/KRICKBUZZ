@@ -106,15 +106,15 @@ export function AskTheMatch({ matchId = 'demo' }: { matchId?: string }) {
         </span>
       </div>
 
-      {/* Quick chips */}
-      <div className="mt-5 flex flex-wrap gap-2">
+      {/* Quick chips — single-row snap carousel on mobile */}
+      <div className="no-scrollbar mt-5 flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
         {QUICK_QUESTIONS.map((q) => (
           <button
             key={q}
             type="button"
             onClick={() => void submitQuestion(q)}
             disabled={loading}
-            className="rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-white/85 transition hover:border-[#FDE047] hover:bg-[#FDE047]/15 hover:text-[#FDE047] disabled:opacity-50"
+            className="min-h-[38px] shrink-0 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-white/85 transition hover:border-[#FDE047] hover:bg-[#FDE047]/15 hover:text-[#FDE047] disabled:opacity-50"
           >
             {q}
           </button>

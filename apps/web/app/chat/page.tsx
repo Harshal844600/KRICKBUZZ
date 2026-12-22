@@ -24,14 +24,14 @@ export default function LiveChatPage() {
     ) ?? bucket?.scoreboard?.innings[0];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 pb-28 pt-28 md:px-6 md:pt-36">
+    <div className="mx-auto max-w-5xl space-y-5 px-4 pb-28 pt-28 sm:space-y-6 md:px-6 md:pt-36">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#FDE047]">
             <MessageSquare className="h-3.5 w-3.5" />
             Real-Time Fan Stand
           </p>
-          <h1 className="mt-2 text-4xl font-black uppercase tracking-tight sm:text-5xl">
+          <h1 className="mt-2 text-3xl font-black uppercase tracking-tight sm:text-5xl">
             LIVE CHAT ARENA.
           </h1>
           <p className="mt-1 text-sm text-[#A3A3A3]">

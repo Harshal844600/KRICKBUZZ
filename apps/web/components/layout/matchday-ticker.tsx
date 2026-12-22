@@ -46,7 +46,7 @@ export function MatchdayTicker() {
         aria-hidden="true"
         className="h-[2.5px] w-full bg-gradient-to-r from-[#F97316] via-[#FFFFFF]/80 to-[#22C55E]"
       />
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 overflow-x-auto px-4 py-1.5 whitespace-nowrap">
+      <div className="no-scrollbar mx-auto flex max-w-7xl items-center justify-between gap-3 overflow-x-auto px-3 py-1.5 whitespace-nowrap sm:gap-4 sm:px-4">
         <div className="flex items-center gap-3">
           <Link
             href="/live"

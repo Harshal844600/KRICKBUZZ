@@ -175,13 +175,13 @@ export function HeroPitchInteractive() {
             onClick={toggleSound}
             aria-label={soundOn ? 'Mute swing sound' : 'Enable swing sound'}
             className={cn(
-              'flex h-6 w-6 items-center justify-center rounded-full border transition',
+              'flex h-8 w-8 items-center justify-center rounded-full border transition',
               soundOn
                 ? 'border-[#FDE047] bg-[#FDE047] text-[#0A0A0A]'
                 : 'border-white/20 text-white/60 hover:text-white',
             )}
           >
-            {soundOn ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+            {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
           </button>
         </div>
       </div>
@@ -197,7 +197,7 @@ export function HeroPitchInteractive() {
           }
         }}
         aria-label={mode === 'bowling' ? 'Swing cricket bat now' : 'Start bowling delivery'}
-        className="relative mt-2.5 cursor-pointer overflow-hidden rounded-2xl bg-[#0B160F] px-2 py-1 ring-1 ring-white/10 transition hover:ring-[#FDE047]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE047]"
+        className="relative mt-2.5 cursor-pointer select-none touch-manipulation overflow-hidden rounded-2xl bg-[#0B160F] px-2 py-1 ring-1 ring-white/10 transition hover:ring-[#FDE047]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE047]"
       >
         <svg viewBox="0 0 320 116" className="h-auto w-full select-none">
           <rect x="0" y="90" width="320" height="26" fill="#152B1B" />

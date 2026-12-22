@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Radio, ClipboardList, Target, Trophy, BarChart3, Sparkles, MessageSquare, Crosshair } from 'lucide-react';
+import { Radio, ClipboardList, Target, Trophy, BarChart3, Sparkles, MessageSquare, Crosshair, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useMatchSocket } from '@/hooks/useMatchSocket';
 import { useLiveMatchStore } from '@/stores/live-match-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -74,11 +75,11 @@ export function LiveMatchCentre({ matchId }: { matchId: string }) {
       <OverTimeline scoreboard={bucket.scoreboard} />
 
       {/* Tab Navigation + Shareable Scorecard Poster */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div
           role="tablist"
           aria-label="Match centre sections"
-          className="flex items-center gap-1.5 overflow-x-auto rounded-full border border-white/15 bg-white/[0.06] p-1.5 backdrop-blur-xl"
+          className="no-scrollbar flex w-full snap-x items-center gap-1.5 overflow-x-auto rounded-full border border-white/15 bg-white/[0.06] p-1.5 backdrop-blur-xl sm:w-auto"
         >
           {TABS.map(({ key, label, icon: Icon }) => {
             const active = tab === key;
@@ -90,7 +91,7 @@ export function LiveMatchCentre({ matchId }: { matchId: string }) {
                 aria-selected={active}
                 onClick={() => setTab(key)}
                 className={cn(
-                  'inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider transition',
+                  'inline-flex min-h-[38px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider transition',
                   active
                     ? 'bg-[#FDE047] text-[#0A0A0A]'
                     : 'text-white/75 hover:bg-white/10 hover:text-white',
@@ -142,12 +143,7 @@ export function LiveMatchCentre({ matchId }: { matchId: string }) {
           {tab === 'ask' ? <AskTheMatch matchId={matchId} /> : null}
         </div>
 
-        <aside
-          className={cn(
-            'space-y-6 lg:sticky lg:top-24',
-            mobileChatOpen ? 'block' : 'hidden lg:block',
-          )}
-        >
+        <aside className="hidden space-y-6 lg:sticky lg:top-24 lg:block">
           <FanChat matchId={matchId} messages={bucket.chat} />
           {tab !== 'predictions' ? (
             <PredictionPanel matchId={matchId} scoreboard={bucket.scoreboard} />
@@ -155,13 +151,49 @@ export function LiveMatchCentre({ matchId }: { matchId: string }) {
         </aside>
       </div>
 
-      {/* Floating mobile quick-chat pill */}
+      {/* True Mobile Bottom-Sheet Live Chat Drawer */}
+      <AnimatePresence>
+        {mobileChatOpen ? (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => setMobileChatOpen(false)}
+            className="fixed inset-0 z-[80] flex items-end bg-black/70 backdrop-blur-sm lg:hidden"
+          >
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full rounded-t-[32px] border-t border-white/20 bg-[#111111] px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2.5 shadow-glass"
+            >
+              <div className="mb-2 flex items-center justify-between px-2">
+                <div className="mx-auto h-1 w-12 rounded-full bg-white/20" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => setMobileChatOpen(false)}
+                  aria-label="Close fan chat drawer"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/80 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <FanChat matchId={matchId} messages={bucket.chat} />
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      {/* Floating mobile quick-chat pill (clears safe-area + bottom nav) */}
       {!mobileChatOpen ? (
         <button
           type="button"
           onClick={() => setMobileChatOpen(true)}
           aria-label="Open live fan chat"
-          className="fixed bottom-20 right-4 z-40 inline-flex items-center gap-2 rounded-full border-2 border-[#0A0A0A] bg-[#FDE047] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-[#0A0A0A] shadow-cyber lg:hidden"
+          className="fixed bottom-[calc(5.1rem+env(safe-area-inset-bottom))] right-4 z-40 inline-flex items-center gap-2 rounded-full border-2 border-[#0A0A0A] bg-[#FDE047] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-[#0A0A0A] shadow-cyber lg:hidden"
         >
           <MessageSquare className="h-4 w-4" />
           <span>Live Chat</span>

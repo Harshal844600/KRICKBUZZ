@@ -3,10 +3,10 @@ import { Zap } from 'lucide-react';
 
 export function Footer() {
   return (
-    <footer className="relative border-t border-white/10 bg-[#0A0A0A] pb-24 pt-16 text-white md:pb-12">
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="grid gap-10 md:grid-cols-4">
-          <div className="md:col-span-2">
+    <footer className="relative border-t border-white/10 bg-[#0A0A0A] pb-[calc(6rem+env(safe-area-inset-bottom))] pt-12 text-white md:pb-12 md:pt-16">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="grid grid-cols-2 gap-8 md:grid-cols-4 md:gap-10">
+          <div className="col-span-2">
             <Link href="/" className="inline-flex items-center gap-2.5">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FDE047] text-[#0A0A0A]">
                 <Zap className="h-5 w-5 fill-[#0A0A0A]" />

@@ -69,7 +69,7 @@ export function FanChat({
   return (
     <section
       aria-label="Live fan chat"
-      className="glass-panel-dark flex h-[500px] flex-col overflow-hidden"
+      className="glass-panel-dark flex h-[min(68dvh,560px)] min-h-[380px] flex-col overflow-hidden lg:h-[520px]"
     >
       <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
         <div className="flex items-center gap-2">
@@ -135,14 +135,14 @@ export function FanChat({
 
         {user ? (
           <div className="space-y-2.5">
-            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
               {STADIUM_CHANT_CHIPS.map((chant) => (
                 <button
                   key={chant}
                   type="button"
                   disabled={sending}
                   onClick={() => void sendText(chant)}
-                  className="shrink-0 rounded-full border border-[#FDE047]/30 bg-[#FDE047]/10 px-2.5 py-1 text-[10px] font-bold text-[#FDE047] transition hover:bg-[#FDE047] hover:text-[#0A0A0A] disabled:opacity-50"
+                  className="min-h-[34px] shrink-0 rounded-full border border-[#FDE047]/30 bg-[#FDE047]/10 px-3 py-1.5 text-[11px] font-bold text-[#FDE047] transition hover:bg-[#FDE047] hover:text-[#0A0A0A] disabled:opacity-50"
                 >
                   {chant}
                 </button>

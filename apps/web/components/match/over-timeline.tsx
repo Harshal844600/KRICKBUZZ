@@ -29,7 +29,7 @@ export function OverTimeline({ scoreboard }: { scoreboard: MatchScoreboard }) {
         </span>
       </div>
 
-      <div className="mt-3.5 flex gap-2.5 overflow-x-auto pb-1.5">
+      <div className="no-scrollbar mt-3.5 flex snap-x gap-2.5 overflow-x-auto pb-1.5">
         {inn.oversBreakdown.map((ov) => {
           const isSelected = activeDetail?.overNumber === ov.overNumber;
           const bucket = getBucketForRuns(ov.runs);

@@ -28,10 +28,10 @@ export function PlayerSpotlight({ scoreboard }: { scoreboard: MatchScoreboard })
   return (
     <section
       aria-label="Match leaders spotlight"
-      className="grid gap-4 md:grid-cols-3"
+      className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0"
     >
       {/* Orange Cap Leader */}
-      <article className="relative overflow-hidden rounded-[28px] border border-[#F97316]/45 bg-gradient-to-br from-[#F97316]/20 via-[#171717] to-[#0A0A0A] p-5">
+      <article className="relative w-[78vw] max-w-[300px] shrink-0 snap-center overflow-hidden rounded-[28px] border border-[#F97316]/45 bg-gradient-to-br from-[#F97316]/20 via-[#171717] to-[#0A0A0A] p-5 md:w-auto md:max-w-none md:shrink">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F97316] px-2.5 py-0.5 text-[9px] font-black uppercase tracking-[0.14em] text-[#0A0A0A]">
             <Flame className="h-3 w-3" />
@@ -60,7 +60,7 @@ export function PlayerSpotlight({ scoreboard }: { scoreboard: MatchScoreboard })
       </article>
 
       {/* Purple Cap Leader */}
-      <article className="relative overflow-hidden rounded-[28px] border border-[#A855F7]/45 bg-gradient-to-br from-[#A855F7]/20 via-[#171717] to-[#0A0A0A] p-5">
+      <article className="relative w-[78vw] max-w-[300px] shrink-0 snap-center overflow-hidden rounded-[28px] border border-[#A855F7]/45 bg-gradient-to-br from-[#A855F7]/20 via-[#171717] to-[#0A0A0A] p-5 md:w-auto md:max-w-none md:shrink">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#A855F7] px-2.5 py-0.5 text-[9px] font-black uppercase tracking-[0.14em] text-white">
             <Award className="h-3 w-3" />
@@ -89,7 +89,7 @@ export function PlayerSpotlight({ scoreboard }: { scoreboard: MatchScoreboard })
       </article>
 
       {/* Current Partnership */}
-      <article className="relative overflow-hidden rounded-[28px] border border-[#FDE047]/40 bg-gradient-to-br from-[#FDE047]/15 via-[#171717] to-[#0A0A0A] p-5">
+      <article className="relative w-[78vw] max-w-[300px] shrink-0 snap-center overflow-hidden rounded-[28px] border border-[#FDE047]/40 bg-gradient-to-br from-[#FDE047]/15 via-[#171717] to-[#0A0A0A] p-5 md:w-auto md:max-w-none md:shrink">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE047] px-2.5 py-0.5 text-[9px] font-black uppercase tracking-[0.14em] text-[#0A0A0A]">
             <Users className="h-3 w-3" />

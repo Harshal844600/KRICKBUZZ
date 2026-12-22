@@ -37,30 +37,30 @@ export default function HomePage() {
       {/* ================================================================= */}
       {/* HYPER-SATURATED CYBER YELLOW LIQUID HERO                          */}
       {/* ================================================================= */}
-      <section className="pitch-stripes relative overflow-hidden bg-[#FDE047] pb-28 pt-28 text-[#0A0A0A] md:pb-40 md:pt-40">
+      <section className="pitch-stripes relative overflow-hidden bg-[#FDE047] pb-20 pt-28 text-[#0A0A0A] sm:pb-28 md:pb-40 md:pt-40">
         {/* Organic animated liquid shapes */}
         <div
           aria-hidden="true"
-          className="liquid-blob pointer-events-none absolute -right-28 top-10 h-96 w-96 bg-[#0A0A0A]/[0.07] animate-float"
+          className="liquid-blob pointer-events-none absolute -right-28 top-10 h-64 w-64 bg-[#0A0A0A]/[0.07] sm:h-96 sm:w-96 animate-float"
         />
         <div
           aria-hidden="true"
-          className="liquid-blob pointer-events-none absolute -left-24 bottom-12 h-72 w-72 bg-white/40 animate-float"
+          className="liquid-blob pointer-events-none absolute -left-24 bottom-12 h-52 w-52 bg-white/40 sm:h-72 sm:w-72 animate-float"
           style={{ animationDelay: '1.5s' }}
         />
 
-        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-6 lg:grid-cols-[1.2fr_1fr]">
+        <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 sm:gap-12 sm:px-6 lg:grid-cols-[1.2fr_1fr]">
           <motion.div
             initial={{ opacity: 0, y: 28 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.65, ease: EASE }}
           >
-            <span className="inline-flex items-center gap-2 rounded-full bg-[#0A0A0A] px-4 py-2 text-[11px] font-black uppercase tracking-[0.18em] text-[#FDE047]">
+            <span className="inline-flex items-center gap-2 rounded-full bg-[#0A0A0A] px-3.5 py-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-[#FDE047] sm:px-4 sm:py-2 sm:text-[11px] sm:tracking-[0.18em]">
               <span className="h-2 w-2 rounded-full bg-[#EF4444] animate-pulse-live" />
               India&apos;s Live Cricket Arena · IST
             </span>
 
-            <h1 className="mt-6 text-[56px] font-black uppercase leading-[0.92] tracking-[-0.045em] text-[#0A0A0A] sm:text-[76px] lg:text-[92px]">
+            <h1 className="mt-5 text-[42px] font-black uppercase leading-[0.94] tracking-[-0.045em] text-[#0A0A0A] min-[400px]:text-[50px] sm:mt-6 sm:text-[76px] sm:leading-[0.92] lg:text-[92px]">
               CRICKET.
               <br />
               WITHOUT
@@ -68,17 +68,17 @@ export default function HomePage() {
               THE WAIT.
             </h1>
 
-            <p className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#0A0A0A]/20 bg-[#0A0A0A]/[0.06] px-4 py-1.5 text-xs font-black uppercase tracking-[0.16em] text-[#0A0A0A]">
+            <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#0A0A0A]/20 bg-[#0A0A0A]/[0.06] px-3.5 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-[#0A0A0A] sm:mt-5 sm:px-4 sm:py-1.5 sm:text-xs sm:tracking-[0.16em]">
               Har Ball. Har Six. Har Fan.
             </p>
 
-            <p className="mt-4 max-w-lg text-base font-semibold leading-relaxed text-[#0A0A0A]/80 sm:text-lg">
+            <p className="mt-3.5 max-w-lg text-[15px] font-semibold leading-relaxed text-[#0A0A0A]/80 sm:mt-4 sm:text-lg">
               Every ball, every chauka, every chakka, every prediction — streamed with
               stadium-night energy from Mumbai to Bengaluru in real time.
             </p>
 
-            <div className="mt-9 flex flex-wrap items-center gap-4">
-              <Button asChild variant="onyx" size="lg">
+            <div className="mt-6 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+              <Button asChild variant="onyx" size="lg" className="w-full sm:w-auto">
                 <Link href="/live">
                   ENTER LIVE ARENA
                   <ArrowRight className="h-4 w-4" />
@@ -88,7 +88,7 @@ export default function HomePage() {
                 asChild
                 size="lg"
                 variant="ghost"
-                className="border-2 border-[#0A0A0A] text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-[#FDE047]"
+                className="w-full border-2 border-[#0A0A0A] text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-[#FDE047] sm:w-auto"
               >
                 <Link href="/matches">EXPLORE MATCHES</Link>
               </Button>
@@ -102,7 +102,7 @@ export default function HomePage() {
             transition={{ duration: 0.7, delay: 0.12, ease: EASE }}
             className="relative"
           >
-            <div className="rounded-[40px] border-2 border-[#0A0A0A] bg-[#0A0A0A] p-6 text-white shadow-[0_32px_80px_-20px_rgba(10,10,10,0.65)] md:p-8">
+            <div className="rounded-[32px] border-2 border-[#0A0A0A] bg-[#0A0A0A] p-5 text-white shadow-[0_32px_80px_-20px_rgba(10,10,10,0.65)] sm:rounded-[40px] sm:p-6 md:p-8">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EF4444]/20 px-3 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-[#FCA5A5]">
                   <span className="h-2 w-2 rounded-full bg-[#EF4444] animate-pulse-live" />
@@ -113,15 +113,15 @@ export default function HomePage() {
                 </span>
               </div>
 
-              <p className="mt-5 text-xs font-extrabold uppercase tracking-[0.16em] text-[#A3A3A3]">
+              <p className="mt-4 text-xs font-extrabold uppercase tracking-[0.16em] text-[#A3A3A3] sm:mt-5">
                 {activeInn?.battingTeamName ?? 'Mumbai Mavericks'}
               </p>
-              <div className="mt-1 flex items-baseline gap-3">
-                <span className="tabular-nums text-6xl font-black tracking-tight sm:text-7xl">
+              <div className="mt-1 flex flex-wrap items-baseline gap-2.5 sm:gap-3">
+                <span className="tabular-nums text-5xl font-black tracking-tight sm:text-7xl">
                   {activeInn?.runs ?? 0}
                   <span className="text-[#FDE047]">/{activeInn?.wickets ?? 0}</span>
                 </span>
-                <span className="tabular-nums text-xl font-bold text-white/75">
+                <span className="tabular-nums text-lg font-bold text-white/75 sm:text-xl">
                   ({activeInn?.overs ?? '0.0'})
                 </span>
               </div>
@@ -188,9 +188,9 @@ export default function HomePage() {
       {/* ================================================================= */}
       {/* INDIAN STADIUM CITIES STRIP                                       */}
       {/* ================================================================= */}
-      <section className="mx-auto max-w-6xl px-6 pb-8 pt-6">
-        <div className="tricolor-hairline mb-6 h-[2px] w-full rounded-full opacity-60" />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <section className="mx-auto max-w-6xl px-4 pb-6 pt-4 sm:px-6 sm:pb-8 sm:pt-6">
+        <div className="tricolor-hairline mb-5 h-[2px] w-full rounded-full opacity-60 sm:mb-6" />
+        <div className="no-scrollbar flex snap-x gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0 lg:grid-cols-6">
           {[
             { city: 'Mumbai', club: 'Mavericks', tag: 'Wankhede Vibes', color: '#FDE047' },
             { city: 'Bengaluru', club: 'Blaze', tag: 'Chinnaswamy Roar', color: '#EF4444' },
@@ -202,7 +202,7 @@ export default function HomePage() {
             <Link
               key={hub.city}
               href="/matches"
-              className="group rounded-3xl border border-white/10 bg-white/[0.04] p-4 transition hover:border-[#FDE047]/50 hover:bg-white/[0.08]"
+              className="group min-w-[144px] shrink-0 snap-start rounded-3xl border border-white/10 bg-white/[0.04] p-4 transition hover:border-[#FDE047]/50 hover:bg-white/[0.08] sm:min-w-0"
             >
               <span
                 className="block h-2 w-8 rounded-full transition-all group-hover:w-12"
@@ -221,14 +221,14 @@ export default function HomePage() {
       {/* ================================================================= */}
       {/* LIVE T20 SCORES & UPCOMING FIXTURES HUB                           */}
       {/* ================================================================= */}
-      <section className="mx-auto max-w-6xl px-6 py-10 md:py-14">
+      <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 md:py-14">
         <T20ScoresHub compact />
       </section>
 
       {/* ================================================================= */}
       {/* LIVE MATCH PREVIEW                                                */}
       {/* ================================================================= */}
-      <section className="mx-auto max-w-6xl px-6 py-16 md:py-24">
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 md:py-24">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#FDE047]">
@@ -373,15 +373,15 @@ export default function HomePage() {
       {/* ================================================================= */}
       {/* COMMUNITY & FINAL CTA                                             */}
       {/* ================================================================= */}
-      <section className="mx-auto max-w-6xl px-6 py-16 md:py-24">
-        <div className="relative overflow-hidden rounded-[48px] bg-[#FDE047] px-8 py-14 text-[#0A0A0A] md:px-14 md:py-20">
-          <div className="relative flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 md:py-24">
+        <div className="relative overflow-hidden rounded-[36px] bg-[#FDE047] px-5 py-10 text-[#0A0A0A] sm:rounded-[48px] sm:px-8 sm:py-14 md:px-14 md:py-20">
+          <div className="relative flex flex-col items-start justify-between gap-6 sm:gap-8 md:flex-row md:items-center">
             <div className="max-w-xl">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0A0A0A] px-3.5 py-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-[#FDE047]">
                 <MessageSquare className="h-3.5 w-3.5" />
                 Every Fan. Every Over.
               </span>
-              <h2 className="mt-4 text-4xl font-black uppercase leading-[0.95] tracking-tight sm:text-6xl">
+              <h2 className="mt-4 text-3xl font-black uppercase leading-[0.95] tracking-tight sm:text-5xl lg:text-6xl">
                 READY FOR THE NEXT BALL?
               </h2>
               <p className="mt-3 text-sm font-semibold text-[#0A0A0A]/80 sm:text-base">
@@ -389,15 +389,15 @@ export default function HomePage() {
                 prediction leaderboard.
               </p>
             </div>
-            <div className="flex flex-wrap gap-3">
-              <Button asChild variant="onyx" size="lg">
+            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
+              <Button asChild variant="onyx" size="lg" className="w-full sm:w-auto">
                 <Link href="/auth/signup">Create Account</Link>
               </Button>
               <Button
                 asChild
                 variant="ghost"
                 size="lg"
-                className="border-2 border-[#0A0A0A] text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-[#FDE047]"
+                className="w-full border-2 border-[#0A0A0A] text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-[#FDE047] sm:w-auto"
               >
                 <Link href="/live">Enter Arena</Link>
               </Button>

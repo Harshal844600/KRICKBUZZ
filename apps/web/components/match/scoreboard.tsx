@@ -57,8 +57,8 @@ export function Scoreboard({
     <section
       aria-label="Live match scoreboard"
       className={cn(
-        'relative overflow-hidden rounded-[32px] border border-white/20 bg-gradient-to-br from-[#171717]/95 via-[#111111]/95 to-[#0A0A0A] shadow-glass backdrop-blur-xl',
-        compact ? 'p-5 md:p-6' : 'p-6 md:p-8',
+        'relative overflow-hidden rounded-[28px] border border-white/20 bg-gradient-to-br from-[#171717]/95 via-[#111111]/95 to-[#0A0A0A] shadow-glass backdrop-blur-xl sm:rounded-[32px]',
+        compact ? 'p-4 sm:p-5 md:p-6' : 'p-4 sm:p-6 md:p-8',
       )}
     >
       {/* Subtle Cyber Yellow ambient accent */}
@@ -138,7 +138,7 @@ export function Scoreboard({
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                 className={cn(
                   'tabular-nums font-black leading-none tracking-tight text-white',
-                  compact ? 'text-5xl sm:text-6xl' : 'text-6xl sm:text-7xl lg:text-8xl',
+                  compact ? 'text-[44px] sm:text-6xl' : 'text-[52px] sm:text-7xl lg:text-8xl',
                 )}
                 aria-live="polite"
                 aria-atomic="true"
@@ -267,7 +267,8 @@ export function Scoreboard({
             <span className="text-[#FDE047]">
               {activeInn.battingTeamShort} · {momentumPct}%
             </span>
-            <span className="text-white/50">Momentum (derived from live RR & wickets)</span>
+            <span className="hidden text-white/50 sm:inline">Momentum (derived from live RR & wickets)</span>
+            <span className="text-white/50 sm:hidden">Momentum</span>
             <span className="text-[#60A5FA]">
               {100 - momentumPct}% · {activeInn.bowlingTeamShort}
             </span>
@@ -284,7 +285,7 @@ export function Scoreboard({
 
       {/* Recent Deliveries Ribbon (click any ball to inspect) */}
       <div className="relative mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
           <span className="shrink-0 text-[10px] font-bold uppercase tracking-[0.16em] text-[#A3A3A3]">
             This Feed
           </span>
@@ -304,7 +305,7 @@ export function Scoreboard({
                 aria-pressed={isInspected}
                 title={`Click to inspect · Seq #${ball.seq} · Over ${ball.over}.${ball.ball}`}
                 className={cn(
-                  'tabular-nums inline-flex h-9 min-w-[36px] shrink-0 cursor-pointer items-center justify-center rounded-full border px-2 text-xs font-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE047]',
+                  'tabular-nums inline-flex h-10 min-w-[40px] shrink-0 cursor-pointer items-center justify-center rounded-full border px-2 text-xs font-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE047] sm:h-9 sm:min-w-[36px]',
                   ballBadgeClasses({
                     wicket: ball.wicket,
                     batterRuns: ball.batterRuns,

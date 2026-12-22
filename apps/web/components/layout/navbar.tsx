@@ -333,7 +333,7 @@ export function Navbar() {
       </header>
 
       {/* Mobile Compact Header */}
-      <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center justify-between border-b border-white/10 bg-[#0A0A0A]/90 px-4 backdrop-blur-xl md:hidden">
+      <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center justify-between border-b border-white/10 bg-[#0A0A0A]/92 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] backdrop-blur-xl md:hidden">
         <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FDE047] text-[#0A0A0A]">
             <Zap className="h-4 w-4 fill-[#0A0A0A]" />
@@ -348,21 +348,21 @@ export function Navbar() {
             onClick={toggleSound}
             aria-label={soundEnabled ? 'Mute SFX' : 'Enable SFX'}
             className={cn(
-              'flex h-8 w-8 items-center justify-center rounded-full border',
+              'flex h-9 w-9 items-center justify-center rounded-full border',
               soundEnabled
                 ? 'border-[#FDE047] bg-[#FDE047] text-[#0A0A0A]'
                 : 'border-white/20 bg-white/10 text-white/80',
             )}
           >
-            {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
           </button>
           <button
             type="button"
             onClick={() => setCommandOpen(true)}
             aria-label="Quick search"
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#FDE047]"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#FDE047]"
           >
-            <Search className="h-3.5 w-3.5" />
+            <Search className="h-4 w-4" />
           </button>
           {!user ? (
             <Link
@@ -386,13 +386,13 @@ export function Navbar() {
       {/* Mobile Bottom Navigation — comfortable 52px+ WCAG touch targets with horizontal scroll */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-50 overflow-x-auto border-t border-white/15 bg-[#0A0A0A]/94 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+        className="no-scrollbar fixed inset-x-0 bottom-0 z-50 overflow-x-auto border-t border-white/15 bg-[#0A0A0A]/95 px-2 pb-[calc(0.25rem+env(safe-area-inset-bottom))] backdrop-blur-xl md:hidden"
       >
-        <ul className="mx-auto flex w-max min-w-full justify-between gap-1 py-1.5">
+        <ul className="mx-auto flex w-max min-w-full justify-between gap-1 py-1.5 snap-x">
           {MOBILE_ITEMS.map(({ href, label, icon: Icon }) => {
             const active = isActive(href);
             return (
-              <li key={href} className="shrink-0">
+              <li key={href} className="shrink-0 snap-center">
                 <Link
                   href={href}
                   aria-current={active ? 'page' : undefined}

@@ -74,7 +74,7 @@ export function CrowdPulseBar({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        'relative flex flex-wrap items-center justify-between gap-4 rounded-[28px] border border-white/15 bg-[#171717]/85 px-5 py-3.5 backdrop-blur-xl',
+        'relative flex flex-col gap-3 rounded-[28px] border border-white/15 bg-[#171717]/85 px-3.5 py-3 backdrop-blur-xl sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-3.5',
         className,
       )}
     >
@@ -97,8 +97,8 @@ export function CrowdPulseBar({ className }: { className?: string }) {
         </AnimatePresence>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-[#FDE047]">
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+        <span className="mr-1 inline-flex shrink-0 items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-[#FDE047]">
           <Zap className="h-3.5 w-3.5" />
           Stadium Shor
         </span>
@@ -125,7 +125,7 @@ export function CrowdPulseBar({ className }: { className?: string }) {
             }
             aria-label={`Cheer ${r.label}`}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-black uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE047]',
+              'inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[11px] font-black uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE047]',
               r.bg,
             )}
           >

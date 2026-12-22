@@ -196,13 +196,13 @@ export function PredictionPanel({
                     setErrorMsg(null);
                   }}
                   className={cn(
-                    'flex flex-col items-center justify-center rounded-[28px] border px-3 py-5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE047]',
+                    'flex min-h-[78px] flex-col items-center justify-center rounded-[24px] border px-2 py-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE047] sm:rounded-[28px] sm:px-3 sm:py-5',
                     isSelected
                       ? 'border-[#FDE047] bg-[#FDE047] text-[#0A0A0A] shadow-cyber'
                       : 'border-white/20 bg-[#171717]/80 text-white backdrop-blur-xl hover:border-[#FDE047]/60 hover:bg-white/10',
                   )}
                 >
-                  <span className="tabular-nums text-2xl font-black sm:text-3xl">
+                  <span className="tabular-nums text-xl font-black sm:text-3xl">
                     {BUCKET_META[bucket].label}
                   </span>
                   <span
