@@ -54,7 +54,9 @@ export class CommentaryService {
   private queue: CommentaryJobInput[] = [];
   private processing = false;
   private closed = false;
+  private lastLlmCallAt = 0;
   private readonly maxQueueSize = 200;
+  private readonly minLlmGapMs = 7500; // Protects free-tier RPM so Ask AI & moderation stay responsive
 
   constructor(
     private readonly db: DatabaseClient,
@@ -113,7 +115,12 @@ export class CommentaryService {
     let attempts = 0;
     let errorMessage: string | null = null;
 
-    if (this.llm.hasLiveProvider()) {
+    const isBigMoment =
+      e.wicket || e.batterRuns >= 4 || e.extraType === 'noball' || e.seq % 4 === 0;
+    const withinBudget = Date.now() - this.lastLlmCallAt >= this.minLlmGapMs;
+
+    if (this.llm.hasLiveProvider() && isBigMoment && withinBudget) {
+      this.lastLlmCallAt = Date.now();
       const factSheet = {
         over: `${e.over}.${e.ball}`,
         battingTeam: job.battingTeamName,
@@ -130,7 +137,7 @@ export class CommentaryService {
         scoreAfterBall: e.score ? `${e.score.runs}/${e.score.wickets} (${e.score.overs} ov)` : 'unknown',
       };
 
-      const maxRetries = 2;
+      const maxRetries = 1;
       for (let attempt = 1; attempt <= maxRetries; attempt++) {
         attempts = attempt;
         const res = await this.llm.generate({
@@ -142,8 +149,8 @@ export class CommentaryService {
           ].join(' '),
           userPrompt: `Verified delivery data: ${JSON.stringify(factSheet)}`,
           temperature: 0.4,
-          maxTokens: 70,
-          timeoutMs: 6000,
+          maxTokens: 320,
+          timeoutMs: 6500,
         });
 
         if (res) {
@@ -162,6 +169,8 @@ export class CommentaryService {
           await new Promise((r) => setTimeout(r, jitter));
         }
       }
+    } else if (this.llm.hasLiveProvider()) {
+      errorMessage = 'Paced for AI quota; showing verified play-by-play';
     } else {
       errorMessage = 'No AI provider API key configured; showing verified play-by-play';
     }

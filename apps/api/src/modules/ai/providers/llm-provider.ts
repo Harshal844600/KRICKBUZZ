@@ -87,20 +87,25 @@ function createOpenAiCompatProvider(
       if (name === 'openrouter') {
         headers['X-Title'] = 'Krikbuzz Live';
       }
+      const payload: Record<string, unknown> = {
+        model,
+        messages: [
+          { role: 'system', content: opts.systemPrompt },
+          { role: 'user', content: opts.userPrompt },
+        ],
+        temperature: opts.temperature ?? 0.3,
+        max_tokens: opts.maxTokens ?? 220,
+      };
+      if (name === 'groq' && model.includes('gpt-oss')) {
+        payload.reasoning_effort = 'low';
+        payload.max_tokens = Math.max(opts.maxTokens ?? 220, 320);
+      }
       const res = await fetchWithTimeout(
         endpoint,
         {
           method: 'POST',
           headers,
-          body: JSON.stringify({
-            model,
-            messages: [
-              { role: 'system', content: opts.systemPrompt },
-              { role: 'user', content: opts.userPrompt },
-            ],
-            temperature: opts.temperature ?? 0.3,
-            max_tokens: opts.maxTokens ?? 220,
-          }),
+          body: JSON.stringify(payload),
         },
         opts.timeoutMs ?? defaultTimeout,
       );

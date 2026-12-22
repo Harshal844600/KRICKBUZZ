@@ -90,8 +90,8 @@ export class ModerationService {
         ].join(' '),
         userPrompt: `<fan_message>${text}</fan_message>`,
         temperature: 0,
-        maxTokens: 100,
-        timeoutMs: 4500,
+        maxTokens: 240,
+        timeoutMs: 5500,
       });
 
       if (llmRes) {

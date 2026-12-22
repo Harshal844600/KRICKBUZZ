@@ -44,7 +44,13 @@ export class AuthService {
   ) {
     this.jwtSecret = new TextEncoder().encode(config.localDevJwtSecret);
 
-    if (config.hasSupabaseAuth) {
+    // Avoid split-brain: only use remote Supabase Auth when backed by real DATABASE_URL
+    // (or when local dev fallback is disabled / in production).
+    const useSupabaseAuth =
+      config.hasSupabaseAuth &&
+      (config.isProd || Boolean(config.databaseUrl) || !config.allowLocalDevAuth);
+
+    if (useSupabaseAuth) {
       this.mode = 'supabase';
       if (config.supabaseAnonKey) {
         this.supabaseAnon = createClient(config.supabaseUrl, config.supabaseAnonKey, {

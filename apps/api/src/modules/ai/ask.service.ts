@@ -423,8 +423,8 @@ export class AskMatchService {
         ].join(' '),
         userPrompt: `Verified facts: ${JSON.stringify(bundle.facts)}\nCanonical fact summary: ${bundle.canonicalAnswer}\n<user_question>${question}</user_question>`,
         temperature: 0.1,
-        maxTokens: 120,
-        timeoutMs: 6000,
+        maxTokens: 320,
+        timeoutMs: 6500,
       });
 
       if (llmRes && validateNumericConsistency(llmRes.text, bundle.facts, bundle.canonicalAnswer)) {

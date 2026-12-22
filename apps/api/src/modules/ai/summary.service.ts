@@ -79,7 +79,7 @@ export class InningsSummaryService {
           highlights,
         }),
         temperature: 0.25,
-        maxTokens: 120,
+        maxTokens: 320,
       });
       if (res) {
         summaryText = res.text.trim();
