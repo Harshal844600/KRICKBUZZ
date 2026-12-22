@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Radio, ClipboardList, Target, Trophy, BarChart3, Sparkles, MessageSquare } from 'lucide-react';
+import { Radio, ClipboardList, Target, Trophy, BarChart3, Sparkles, MessageSquare, Crosshair } from 'lucide-react';
 import { useMatchSocket } from '@/hooks/useMatchSocket';
 import { useLiveMatchStore } from '@/stores/live-match-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -9,6 +9,8 @@ import { Scoreboard } from './scoreboard';
 import { CommentaryFeed } from './commentary-feed';
 import { ScorecardView } from './scorecard-view';
 import { AnalyticsCharts } from './analytics-charts';
+import { PitchTracker } from './pitch-tracker';
+import { CrowdPulseBar } from './crowd-pulse';
 import { PredictionPanel } from '@/components/predictions/prediction-panel';
 import { LeaderboardView } from '@/components/leaderboard/leaderboard-view';
 import { FanChat } from '@/components/chat/fan-chat';
@@ -16,10 +18,11 @@ import { AskTheMatch } from '@/components/ask/ask-the-match';
 import { Skeleton } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
-type TabKey = 'commentary' | 'scorecard' | 'predictions' | 'analytics' | 'leaderboard' | 'ask';
+type TabKey = 'commentary' | 'pitch' | 'scorecard' | 'predictions' | 'analytics' | 'leaderboard' | 'ask';
 
 const TABS: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { key: 'commentary', label: 'Ball Feed', icon: Radio },
+  { key: 'pitch', label: 'Pitch & Field', icon: Crosshair },
   { key: 'scorecard', label: 'Scorecard', icon: ClipboardList },
   { key: 'predictions', label: 'Predictions', icon: Target },
   { key: 'leaderboard', label: 'Rankings', icon: Trophy },
@@ -54,6 +57,9 @@ export function LiveMatchCentre({ matchId }: { matchId: string }) {
         connectionState={bucket.connectionState}
         lastSystemNotice={bucket.lastSystemNotice}
       />
+
+      {/* Interactive Cricket Reactions & Audio Toggle */}
+      <CrowdPulseBar />
 
       {/* Tab Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -99,11 +105,15 @@ export function LiveMatchCentre({ matchId }: { matchId: string }) {
       <div className="grid gap-6 lg:grid-cols-[1.65fr_1fr] lg:items-start">
         <div className="space-y-6">
           {tab === 'commentary' ? (
-            <CommentaryFeed
-              balls={bucket.balls}
-              commentaryBySeq={bucket.commentaryBySeq}
-            />
+            <>
+              <PitchTracker balls={bucket.balls} />
+              <CommentaryFeed
+                balls={bucket.balls}
+                commentaryBySeq={bucket.commentaryBySeq}
+              />
+            </>
           ) : null}
+          {tab === 'pitch' ? <PitchTracker balls={bucket.balls} /> : null}
           {tab === 'scorecard' ? <ScorecardView scoreboard={bucket.scoreboard} /> : null}
           {tab === 'predictions' ? (
             <PredictionPanel matchId={matchId} scoreboard={bucket.scoreboard} />

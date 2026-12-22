@@ -1,6 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { X } from 'lucide-react';
 import type { BallEvent, MatchScoreboard } from '@krikbuzz/shared';
 import type { ConnectionState } from '@/stores/live-match-store';
 import { ballBadgeClasses, ballTokenLabel, cn } from '@/lib/utils';
@@ -32,6 +34,9 @@ export function Scoreboard({
   const nonStriker = activeInn?.batters.find((b) => b.playerId === activeInn.currentNonStrikerId);
   const bowler = activeInn?.bowlers.find((b) => b.playerId === activeInn.currentBowlerId);
   const latestBall = recentBalls[0];
+  const [inspectedSeq, setInspectedSeq] = useState<number | null>(null);
+  const inspectedBall =
+    inspectedSeq !== null ? recentBalls.find((b) => b.seq === inspectedSeq) ?? null : null;
 
   return (
     <section
@@ -193,31 +198,41 @@ export function Scoreboard({
         ) : null}
       </div>
 
-      {/* Recent Deliveries Ribbon */}
+      {/* Recent Deliveries Ribbon (click any ball to inspect) */}
       <div className="relative mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           <span className="shrink-0 text-[10px] font-bold uppercase tracking-[0.16em] text-[#A3A3A3]">
             This Feed
           </span>
-          {recentBalls.slice(0, 12).map((ball) => (
-            <motion.span
-              key={ball.seq}
-              initial={{ scale: 0.7, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              title={`Seq #${ball.seq} · Over ${ball.over}.${ball.ball}`}
-              className={cn(
-                'tabular-nums inline-flex h-9 min-w-[36px] shrink-0 items-center justify-center rounded-full border px-2 text-xs font-black',
-                ballBadgeClasses({
-                  wicket: ball.wicket,
-                  batterRuns: ball.batterRuns,
-                  extraType: ball.extraType,
-                }),
-              )}
-            >
-              {ballTokenLabel(ball)}
-            </motion.span>
-          ))}
+          {recentBalls.slice(0, 12).map((ball) => {
+            const isInspected = inspectedSeq === ball.seq;
+            return (
+              <motion.button
+                type="button"
+                key={ball.seq}
+                initial={{ scale: 0.7, opacity: 0 }}
+                animate={{ scale: isInspected ? 1.12 : 1, opacity: 1 }}
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.92 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                onClick={() => setInspectedSeq((prev) => (prev === ball.seq ? null : ball.seq))}
+                aria-label={`Inspect delivery over ${ball.over}.${ball.ball}`}
+                aria-pressed={isInspected}
+                title={`Click to inspect · Seq #${ball.seq} · Over ${ball.over}.${ball.ball}`}
+                className={cn(
+                  'tabular-nums inline-flex h-9 min-w-[36px] shrink-0 cursor-pointer items-center justify-center rounded-full border px-2 text-xs font-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE047]',
+                  ballBadgeClasses({
+                    wicket: ball.wicket,
+                    batterRuns: ball.batterRuns,
+                    extraType: ball.extraType,
+                  }),
+                  isInspected ? 'ring-2 ring-[#FDE047] ring-offset-2 ring-offset-[#111111]' : '',
+                )}
+              >
+                {ballTokenLabel(ball)}
+              </motion.button>
+            );
+          })}
           {recentBalls.length === 0 ? (
             <span className="text-xs text-[#A3A3A3]">First delivery arriving shortly…</span>
           ) : null}
@@ -229,6 +244,46 @@ export function Scoreboard({
           </div>
         ) : null}
       </div>
+
+      {/* Inline Delivery Inspector Drawer */}
+      <AnimatePresence>
+        {inspectedBall ? (
+          <motion.div
+            key={`insp-${inspectedBall.seq}`}
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2 }}
+            className="relative overflow-hidden"
+          >
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FDE047]/35 bg-[#FDE047]/10 px-4 py-3 text-xs">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span className="tabular-nums font-black text-[#FDE047]">
+                  Over {inspectedBall.over}.{inspectedBall.ball} · Seq #{inspectedBall.seq}
+                </span>
+                <span className="font-bold text-white">
+                  {inspectedBall.bowlerName ?? 'Bowler'} → {inspectedBall.batterName ?? 'Batter'}
+                </span>
+                <span className="tabular-nums text-white/80">
+                  +{inspectedBall.totalRuns} run{inspectedBall.totalRuns === 1 ? '' : 's'}
+                  {inspectedBall.extraType ? ` (${inspectedBall.extraType})` : ''}
+                  {inspectedBall.wicket
+                    ? ` · WICKET (${inspectedBall.wicketType?.replace('_', ' ') ?? 'out'})`
+                    : ''}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectedSeq(null)}
+                aria-label="Close delivery inspector"
+                className="rounded-full p-1 text-white/70 transition hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       {lastSystemNotice ? (
         <div

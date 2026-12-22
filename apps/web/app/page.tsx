@@ -18,6 +18,7 @@ import { useLiveMatchStore } from '@/stores/live-match-store';
 import { Button } from '@/components/ui/button';
 import { Scoreboard } from '@/components/match/scoreboard';
 import { AskTheMatch } from '@/components/ask/ask-the-match';
+import { HeroPitchInteractive } from '@/components/landing/hero-pitch-interactive';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -147,10 +148,12 @@ export default function HomePage() {
 
               <Link
                 href="/live"
-                className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-[#FDE047] py-3 text-xs font-black uppercase tracking-[0.16em] text-[#0A0A0A] transition hover:bg-[#FEF08A]"
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-[#FDE047] py-3 text-xs font-black uppercase tracking-[0.16em] text-[#0A0A0A] transition hover:bg-[#FEF08A]"
               >
                 Watch Ball-by-Ball <ArrowRight className="h-3.5 w-3.5" />
               </Link>
+
+              <HeroPitchInteractive />
             </div>
 
             {/* Floating mini pill */}
