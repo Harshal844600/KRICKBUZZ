@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "npm install --workspace=@krikbuzz/shared --workspace=@krikbuzz/web --include-workspace-root",
+  "buildCommand": "npm run build --workspace=@krikbuzz/shared && npm run build --workspace=@krikbuzz/web",
+  "outputDirectory": "apps/web/.next"
+}

@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cyber-yellow: #FDE047;
+  --deep-onyx: #0A0A0A;
+  --charcoal: #171717;
+  --deep-gray: #262626;
+  --pure-white: #FFFFFF;
+  --muted-gray: #A3A3A3;
+  --glass-white: rgba(255, 255, 255, 0.10);
+  --glass-border: rgba(255, 255, 255, 0.20);
+}
+
+html {
+  background-color: #0A0A0A;
+  color: #FFFFFF;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #0A0A0A;
+  color: #FFFFFF;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  .glass-panel {
+    @apply rounded-[32px] border border-white/20 bg-white/[0.08] backdrop-blur-xl shadow-glass;
+  }
+  .glass-panel-dark {
+    @apply rounded-[32px] border border-white/15 bg-[#171717]/80 backdrop-blur-xl shadow-glass;
+  }
+  .pill-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full font-bold uppercase tracking-wider transition-transform duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE047] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0A0A] disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .liquid-blob {
+    border-radius: 62% 38% 46% 54% / 60% 63% 37% 40%;
+  }
+  .stadium-floodlight {
+    background-image:
+      radial-gradient(600px 300px at 15% -5%, rgba(253, 224, 71, 0.16), transparent 65%),
+      radial-gradient(560px 280px at 85% -5%, rgba(249, 115, 22, 0.11), transparent 65%),
+      radial-gradient(680px 320px at 50% 100%, rgba(34, 197, 94, 0.08), transparent 65%);
+  }
+  .pitch-stripes {
+    background-image: repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 36px,
+      transparent 36px,
+      transparent 72px
+    );
+  }
+  .tricolor-hairline {
+    background-image: linear-gradient(90deg, #F97316 0%, #FFFFFF 50%, #22C55E 100%);
+  }
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0A0A0A;
+}
+::-webkit-scrollbar-thumb {
+  background: #262626;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #FDE047;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-float,
+  .animate-pulse-live {
+    animation: none !important;
+  }
+}
