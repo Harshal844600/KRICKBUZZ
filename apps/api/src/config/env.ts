@@ -11,7 +11,9 @@ const envSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional().or(z.literal('')),
   SUPABASE_URL: z.string().url().optional().or(z.literal('')),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().optional().default(''),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().optional().default(''),
   SUPABASE_ANON_KEY: z.string().optional().default(''),
+  SUPABASE_PUBLISHABLE_KEY: z.string().optional().default(''),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional().default(''),
 
   // Database
@@ -107,7 +109,12 @@ export function loadConfig(overrides?: Partial<Record<string, string>>): AppConf
   const parsed = envSchema.parse(merged);
 
   const supabaseUrl = parsed.SUPABASE_URL || parsed.NEXT_PUBLIC_SUPABASE_URL || '';
-  const supabaseAnonKey = parsed.SUPABASE_ANON_KEY || parsed.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+  const supabaseAnonKey =
+    parsed.SUPABASE_ANON_KEY ||
+    parsed.SUPABASE_PUBLISHABLE_KEY ||
+    parsed.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    parsed.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    '';
   const supabaseServiceRoleKey = parsed.SUPABASE_SERVICE_ROLE_KEY || '';
   const isProd = parsed.NODE_ENV === 'production';
 
