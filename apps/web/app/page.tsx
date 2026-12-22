@@ -196,10 +196,20 @@ export default function HomePage() {
               )}
 
               <Link
-                href={hasLiveDemo ? '/live' : '/matches'}
+                href={
+                  hasLiveDemo
+                    ? '/live'
+                    : topRealMatch
+                      ? `/matches/${encodeURIComponent(topRealMatch.id)}`
+                      : '/matches'
+                }
                 className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-[#FDE047] py-3 text-xs font-black uppercase tracking-[0.16em] text-[#0A0A0A] transition hover:bg-[#FEF08A]"
               >
-                {hasLiveDemo ? 'Watch Ball-by-Ball' : 'Explore Live Scorecards'}{' '}
+                {hasLiveDemo
+                  ? 'Watch Ball-by-Ball'
+                  : topRealMatch
+                    ? 'Open Real Match Centre'
+                    : 'Explore Live Scorecards'}{' '}
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
 

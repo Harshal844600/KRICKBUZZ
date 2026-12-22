@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { MatchListItem } from '@krikbuzz/shared';
 
-export const revalidate = 120; // Respects ESPNcricinfo RSS <ttl>2</ttl>
+export const revalidate = 60;
 
 const RSS_FEED_URL = 'https://static.cricinfo.com/rss/livescores.xml';
 
@@ -22,6 +22,12 @@ const TEAM_COLORS: Record<string, string> = {
   'BAN-W': '#059669',
   WI: '#7F1D1D',
   AFG: '#2563EB',
+  MM: '#FDE047',
+  BS: '#EF4444',
+  DS: '#60A5FA',
+  TOK: '#A855F7',
+  AS: '#38BDF8',
+  ST: '#22C55E',
 };
 
 function decodeXml(str: string): string {
@@ -178,10 +184,101 @@ function parseRssSafely(xml: string): { matches: MatchListItem[]; pubDate: strin
   return { matches: items, pubDate };
 }
 
+async function fetchCricketDataMatches(apiKey: string): Promise<MatchListItem[]> {
+  try {
+    const res = await fetch(
+      `https://api.cricapi.com/v1/currentMatches?apikey=${encodeURIComponent(apiKey)}&offset=0`,
+      { next: { revalidate: 30 }, signal: AbortSignal.timeout(7000) },
+    );
+    if (!res.ok) return [];
+    const json = (await res.json()) as {
+      status?: string;
+      data?: Array<{
+        id: string;
+        name: string;
+        matchType?: string;
+        status?: string;
+        venue?: string;
+        dateTimeGMT?: string;
+        teams?: string[];
+        teamInfo?: Array<{ name: string; shortname?: string; img?: string }>;
+        score?: Array<{ r: number; w: number; o: number; inning: string }>;
+        matchStarted?: boolean;
+        matchEnded?: boolean;
+      }>;
+    };
+    if (json.status !== 'success' || !Array.isArray(json.data)) return [];
+    return json.data
+      .filter((m) => !m.matchEnded)
+      .map((m) => {
+        const tAName = m.teamInfo?.[0]?.name ?? m.teams?.[0] ?? 'Team A';
+        const tBName = m.teamInfo?.[1]?.name ?? m.teams?.[1] ?? 'Team B';
+        const tAShort = (m.teamInfo?.[0]?.shortname ?? makeShortCode(tAName)).toUpperCase();
+        const tBShort = (m.teamInfo?.[1]?.shortname ?? makeShortCode(tBName)).toUpperCase();
+        const summaryScore =
+          Array.isArray(m.score) && m.score.length > 0
+            ? m.score.map((s) => `${s.r}/${s.w} (${s.o})`).join(' · ')
+            : null;
+        return {
+          id: `real:${m.id}`,
+          name: m.name,
+          venue: m.venue ?? 'International Venue',
+          format: (m.matchType ?? 'T20').toUpperCase(),
+          status: m.matchStarted ? 'live' : 'upcoming',
+          currentCycle: 1,
+          maxOvers: m.matchType === 't20' ? 20 : m.matchType === 'odi' ? 50 : 90,
+          lastSeq: 0,
+          teamA: {
+            id: `real-ta-${m.id}`,
+            name: tAName,
+            shortName: tAShort,
+            primaryColor: TEAM_COLORS[tAShort] ?? '#FDE047',
+            secondaryColor: '#0A0A0A',
+            logoUrl: m.teamInfo?.[0]?.img ?? null,
+          },
+          teamB: {
+            id: `real-tb-${m.id}`,
+            name: tBName,
+            shortName: tBShort,
+            primaryColor: TEAM_COLORS[tBShort] ?? '#60A5FA',
+            secondaryColor: '#0A0A0A',
+            logoUrl: m.teamInfo?.[1]?.img ?? null,
+          },
+          summaryScore,
+          resultText: m.status ?? null,
+          startedAt: m.dateTimeGMT ?? null,
+          completedAt: null,
+          isDemo: false,
+          sourceLabel: 'CricketData API',
+          updatedAtLabel: new Date().toISOString(),
+        };
+      });
+  } catch {
+    return [];
+  }
+}
+
 export async function GET() {
+  // Primary rich real-time feed when CRICKETDATA_API_KEY is configured in Vercel or .env
+  const apiKey = process.env.CRICKETDATA_API_KEY?.trim();
+  if (apiKey) {
+    const apiMatches = await fetchCricketDataMatches(apiKey);
+    if (apiMatches.length > 0) {
+      return NextResponse.json({
+        matches: apiMatches,
+        realFeedConfigured: true,
+        realFeedSource: 'cricketdata_api',
+        realFeedUpdatedAt: new Date().toISOString(),
+        showOnlyReal: true,
+        source: 'cricketdata_api',
+      });
+    }
+  }
+
+  // Zero-key official ESPNcricinfo public RSS feed
   try {
     const res = await fetch(RSS_FEED_URL, {
-      next: { revalidate: 120 },
+      next: { revalidate: 60 },
       headers: { 'User-Agent': 'KrikbuzzLive/1.0 (+RSS-reader)' },
       signal: AbortSignal.timeout(7000),
     });

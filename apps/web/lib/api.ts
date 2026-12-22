@@ -157,17 +157,35 @@ export const api = {
     }
   },
 
-  getRealSquad: (cricApiId: string) =>
-    apiFetch<{
+  getRealSquad: async (cricApiId: string) => {
+    type SquadRes = {
       squads: Array<{
         teamName: string;
         shortName: string;
         players: Array<{ id: string; name: string; role: string }>;
       }>;
-    }>(`/api/matches/real/${encodeURIComponent(cricApiId)}/squad`),
+    };
+    const fetchVercel = async () => {
+      const res = await fetch(`/api/live-scores/${encodeURIComponent(`real:${cricApiId}`)}`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) return { squads: [] };
+      const data = (await res.json()) as SquadRes;
+      return { squads: data.squads ?? [] };
+    };
+    if (!isBackendConfigured() && typeof window !== 'undefined') return fetchVercel();
+    try {
+      return await apiFetch<SquadRes>(`/api/matches/real/${encodeURIComponent(cricApiId)}/squad`);
+    } catch (err) {
+      if (typeof window !== 'undefined' && err instanceof ApiError && err.status === 0) {
+        return fetchVercel();
+      }
+      throw err;
+    }
+  },
 
-  getRealScorecard: (cricApiId: string) =>
-    apiFetch<{
+  getRealScorecard: async (cricApiId: string) => {
+    type ScorecardRes = {
       scorecard: {
         id: string;
         name: string;
@@ -197,7 +215,27 @@ export const api = {
           totals?: { r: number; w: number; o: string };
         }>;
       } | null;
-    }>(`/api/matches/real/${encodeURIComponent(cricApiId)}/scorecard`),
+    };
+    const fetchVercel = async () => {
+      const res = await fetch(`/api/live-scores/${encodeURIComponent(`real:${cricApiId}`)}`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) return { scorecard: null };
+      const data = (await res.json()) as ScorecardRes;
+      return { scorecard: data.scorecard ?? null };
+    };
+    if (!isBackendConfigured() && typeof window !== 'undefined') return fetchVercel();
+    try {
+      return await apiFetch<ScorecardRes>(
+        `/api/matches/real/${encodeURIComponent(cricApiId)}/scorecard`,
+      );
+    } catch (err) {
+      if (typeof window !== 'undefined' && err instanceof ApiError && err.status === 0) {
+        return fetchVercel();
+      }
+      throw err;
+    }
+  },
 
   getMatch: (matchId: string) =>
     apiFetch<{

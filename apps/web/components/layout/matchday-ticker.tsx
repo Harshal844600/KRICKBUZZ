@@ -58,7 +58,7 @@ export function MatchdayTicker() {
 
           {realLive ? (
             <Link
-              href="/matches"
+              href={`/matches/${encodeURIComponent(realLive.id)}`}
               className="tabular-nums inline-flex items-center gap-2 text-white hover:text-[#FDE047]"
             >
               <span className="rounded-full bg-[#22C55E]/20 px-2 py-0.5 text-[9px] font-black text-[#86EFAC]">

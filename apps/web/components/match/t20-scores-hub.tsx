@@ -11,7 +11,6 @@ import {
   Calendar,
   CheckCircle2,
   MapPin,
-  MessageSquare,
   Radio,
   Users,
   AlertCircle,
@@ -24,6 +23,7 @@ import { api } from '@/lib/api';
 import { useLiveMatchStore } from '@/stores/live-match-store';
 import { useToastStore } from '@/stores/toast-store';
 import { formatIST } from '@/lib/india-cricket';
+import { computeRealMatchInsight } from '@/lib/real-match-utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/input';
@@ -154,6 +154,11 @@ function InlineScorecardPanel({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm">
+            <Link href={`/matches/${encodeURIComponent(match.id)}`}>
+              Full Match Centre <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </Button>
           {isRealApi && rawRealId ? (
             <Button size="sm" variant="glass" onClick={() => onViewSquad(rawRealId)}>
               <Users className="h-3.5 w-3.5" /> Full Squad
@@ -396,6 +401,7 @@ function MatchCard({
       : null;
 
   const countdown = match.status === 'upcoming' ? formatCountdown(match.startedAt, nowMs) : null;
+  const insight = !match.isDemo && match.status === 'live' ? computeRealMatchInsight(match) : null;
 
   return (
     <article
@@ -465,9 +471,37 @@ function MatchCard({
 
         {/* Live Score Strip */}
         {match.summaryScore ? (
-          <p className="tabular-nums mt-3 rounded-2xl bg-white/[0.06] px-3.5 py-2 text-xs font-extrabold text-[#FDE047]">
-            {match.summaryScore}
-          </p>
+          <div className="mt-3 space-y-2 rounded-2xl bg-white/[0.06] px-3.5 py-2.5">
+            <p className="tabular-nums text-xs font-extrabold text-[#FDE047]">
+              {match.summaryScore}
+            </p>
+            {insight?.equation ? (
+              <>
+                <div className="flex items-center justify-between gap-2 text-[10px] font-bold">
+                  <span className="truncate text-white/85">{insight.equation}</span>
+                  {insight.pressureLabel ? (
+                    <span
+                      className="shrink-0 uppercase"
+                      style={{ color: insight.pressureColor }}
+                    >
+                      {insight.pressureLabel}
+                    </span>
+                  ) : null}
+                </div>
+                {insight.chasePct !== null ? (
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${insight.chasePct}%`,
+                        backgroundColor: insight.pressureColor,
+                      }}
+                    />
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+          </div>
         ) : null}
 
         <div className="mt-3 space-y-1 border-t border-white/10 pt-3">
@@ -527,16 +561,8 @@ function MatchCard({
           </Button>
         ) : (
           <Button asChild size="sm" variant="glass">
-            <Link href={match.isDemo ? `/matches/${encodeURIComponent(match.id)}` : '/chat'}>
-              {match.isDemo ? (
-                <>
-                  Arena <ArrowRight className="h-3 w-3" />
-                </>
-              ) : (
-                <>
-                  <MessageSquare className="h-3 w-3" /> Chat
-                </>
-              )}
+            <Link href={`/matches/${encodeURIComponent(match.id)}`}>
+              Match Centre <ArrowRight className="h-3 w-3" />
             </Link>
           </Button>
         )}
@@ -666,23 +692,36 @@ export function T20ScoresHub({
       </div>
 
       {/* Compact pro status ribbon */}
-      {showSetupBanner && !isLoading && !isError && data?.realFeedSource === 'espncricinfo_rss' ? (
+      {showSetupBanner && !isLoading && !isError && (data?.realFeedSource === 'espncricinfo_rss' || data?.realFeedSource === 'cricketdata_api') ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-full border border-[#22C55E]/40 bg-[#22C55E]/10 px-4 py-2 text-xs text-[#86EFAC] sm:px-5"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-full border border-[#22C55E]/40 bg-[#22C55E]/10 px-4 py-2 text-xs text-[#86EFAC] sm:px-5"
         >
           <span className="inline-flex items-center gap-2 font-bold">
             <Radio className="h-3.5 w-3.5 shrink-0 animate-pulse text-[#22C55E]" />
-            <span>Live Real Scores · ESPNcricinfo Feed</span>
+            <span>
+              {data?.realFeedSource === 'cricketdata_api'
+                ? 'Live Full Scorecards · CricketData API'
+                : 'Live Real Scores · ESPNcricinfo Feed'}
+            </span>
           </span>
-          {compact ? (
-            <Link
-              href="/matches"
-              className="shrink-0 text-[11px] font-black uppercase tracking-wider text-[#FDE047] hover:underline"
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-white/80 hover:text-[#FDE047]"
             >
-              View All →
-            </Link>
-          ) : null}
+              <RefreshCw className="h-3 w-3" /> Sync
+            </button>
+            {compact ? (
+              <Link
+                href="/matches"
+                className="shrink-0 text-[11px] font-black uppercase tracking-wider text-[#FDE047] hover:underline"
+              >
+                View All →
+              </Link>
+            ) : null}
+          </div>
         </div>
       ) : showSetupBanner && !isLoading && !isError && !data?.realFeedConfigured ? (
         <div
