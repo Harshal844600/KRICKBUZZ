@@ -31,7 +31,15 @@ async function apiFetch<T>(
   options?: RequestInit & { token?: string | null; timeoutMs?: number },
 ): Promise<T> {
   const { token, headers, timeoutMs = 10_000, ...rest } = options ?? {};
-  const url = `${getApiBaseUrl()}${path}`;
+  const baseUrl = getApiBaseUrl();
+  if (typeof window !== 'undefined' && (!baseUrl || !isBackendConfigured())) {
+    throw new ApiError(
+      0,
+      'Backend API URL is not connected to this deployment yet.',
+      'BACKEND_UNCONFIGURED',
+    );
+  }
+  const url = `${baseUrl}${path}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -101,7 +109,9 @@ export const api = {
     }),
 
   logout: (token: string | null) =>
-    apiFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST', token }),
+    typeof window !== 'undefined' && !isBackendConfigured()
+      ? Promise.resolve({ ok: true })
+      : apiFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST', token }),
 
   me: (token: string) => apiFetch<{ user: AuthUser }>('/api/auth/me', { token }),
 

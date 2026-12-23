@@ -16,27 +16,59 @@ export function formatRelativeTime(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
+const LOCAL_HOST_RE = /^(localhost|127\.0\.0\.1|\[\::1\])$/i;
+const LOCAL_TARGET_RE = /\/\/(localhost|127\.0\.0\.1|\[\::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:|\/|$)/i;
+
 export function isBackendConfigured(): boolean {
   const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
-  if (!configured) return false;
+  if (!configured) {
+    // Allow default localhost:4000 ONLY when actually running the app on localhost/127.0.0.1
+    if (typeof window !== 'undefined') {
+      return LOCAL_HOST_RE.test(window.location.hostname);
+    }
+    return false;
+  }
   if (typeof window !== 'undefined') {
-    const isRemoteSite =
-      window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1';
-    const pointsToLocal = /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(configured);
-    if (isRemoteSite && pointsToLocal) return false;
+    const isRemoteSite = !LOCAL_HOST_RE.test(window.location.hostname);
+    if (isRemoteSite && LOCAL_TARGET_RE.test(configured)) {
+      return false;
+    }
   }
   return true;
 }
 
 export function getApiBaseUrl(): string {
-  return (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+  const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (configured) {
+    if (
+      typeof window !== 'undefined' &&
+      !LOCAL_HOST_RE.test(window.location.hostname) &&
+      LOCAL_TARGET_RE.test(configured)
+    ) {
+      return '';
+    }
+    return configured.replace(/\/$/, '');
+  }
+  if (typeof window !== 'undefined' && !LOCAL_HOST_RE.test(window.location.hostname)) {
+    return '';
+  }
+  return 'http://localhost:4000';
 }
 
 export function getWsBaseUrl(): string {
-  if (process.env.NEXT_PUBLIC_WS_URL) {
-    return process.env.NEXT_PUBLIC_WS_URL.replace(/\/$/, '');
+  const configured = process.env.NEXT_PUBLIC_WS_URL?.trim();
+  if (configured) {
+    if (
+      typeof window !== 'undefined' &&
+      !LOCAL_HOST_RE.test(window.location.hostname) &&
+      LOCAL_TARGET_RE.test(configured)
+    ) {
+      return '';
+    }
+    return configured.replace(/\/$/, '');
   }
   const api = getApiBaseUrl();
+  if (!api) return '';
   return `${api.replace(/^http/i, 'ws')}/ws`;
 }
 
