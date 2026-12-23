@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-export const revalidate = 30;
+export const revalidate = 600;
 
 export async function GET(
   _req: Request,
@@ -30,11 +30,11 @@ export async function GET(
     const [scRes, sqRes] = await Promise.all([
       fetch(
         `https://api.cricapi.com/v1/match_scorecard?apikey=${encodeURIComponent(apiKey)}&id=${encodeURIComponent(cricApiId)}`,
-        { next: { revalidate: 30 }, signal: AbortSignal.timeout(7000) },
+        { next: { revalidate: 600 }, signal: AbortSignal.timeout(7000) },
       ),
       fetch(
         `https://api.cricapi.com/v1/match_squad?apikey=${encodeURIComponent(apiKey)}&id=${encodeURIComponent(cricApiId)}`,
-        { next: { revalidate: 300 }, signal: AbortSignal.timeout(7000) },
+        { next: { revalidate: 3600 }, signal: AbortSignal.timeout(7000) },
       ),
     ]);
 

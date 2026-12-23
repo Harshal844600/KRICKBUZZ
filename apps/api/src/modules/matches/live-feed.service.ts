@@ -317,27 +317,29 @@ export class LiveCricketFeedService {
     stale: boolean;
     cachedAt: string | null;
   }> {
-    if (this.config.cricketDataApiKey) {
-      const apiRes = await this.fetchFromCricketDataApi();
-      if (apiRes.matches.length > 0) {
-        return {
-          matches: apiRes.matches,
-          source: 'cricketdata_api',
-          pubDate: apiRes.cachedAt,
-          stale: apiRes.stale,
-          cachedAt: apiRes.cachedAt,
-        };
-      }
-    }
+    const [apiRes, rss] = await Promise.all([
+      this.config.cricketDataApiKey
+        ? this.fetchFromCricketDataApi()
+        : Promise.resolve({ matches: [] as MatchListItem[], stale: false, cachedAt: null as string | null }),
+      this.fetchFromPublicRss(),
+    ]);
 
-    const rss = await this.fetchFromPublicRss();
-    if (rss.matches.length > 0) {
+    const combined = [
+      ...apiRes.matches.filter((m) => m.status === 'live'),
+      ...rss.matches.filter((m) => m.status === 'live'),
+      ...apiRes.matches.filter((m) => m.status === 'upcoming'),
+      ...rss.matches.filter((m) => m.status === 'upcoming'),
+      ...apiRes.matches.filter((m) => m.status === 'completed'),
+    ];
+
+    if (combined.length > 0) {
+      const source = apiRes.matches.length > 0 ? 'cricketdata_api' : 'espncricinfo_rss';
       return {
-        matches: rss.matches,
-        source: 'espncricinfo_rss',
-        pubDate: rss.pubDate,
-        stale: rss.stale,
-        cachedAt: rss.cachedAt,
+        matches: combined,
+        source,
+        pubDate: rss.pubDate ?? apiRes.cachedAt,
+        stale: apiRes.stale && rss.stale,
+        cachedAt: rss.cachedAt ?? apiRes.cachedAt,
       };
     }
     return { matches: [], source: 'none', pubDate: null, stale: false, cachedAt: null };
@@ -444,9 +446,13 @@ export class LiveCricketFeedService {
       }
 
       const mapped: MatchListItem[] = json.data
-        .filter((m) => !m.matchEnded)
+        .slice(0, 15)
         .map((m) => {
-          const isLive = Boolean(m.matchStarted);
+          const status: MatchListItem['status'] = m.matchEnded
+            ? 'completed'
+            : m.matchStarted
+              ? 'live'
+              : 'upcoming';
           const tAName = m.teamInfo?.[0]?.name ?? m.teams?.[0] ?? 'Team A';
           const tBName = m.teamInfo?.[1]?.name ?? m.teams?.[1] ?? 'Team B';
           const tAShort = (m.teamInfo?.[0]?.shortname ?? makeShortCode(tAName)).toUpperCase();
@@ -461,7 +467,7 @@ export class LiveCricketFeedService {
             name: m.name,
             venue: m.venue ?? 'International Venue',
             format: (m.matchType ?? 'T20').toUpperCase(),
-            status: isLive ? 'live' : 'upcoming',
+            status,
             currentCycle: 1,
             maxOvers: m.matchType === 't20' ? 20 : m.matchType === 'odi' ? 50 : 90,
             lastSeq: 0,
@@ -484,14 +490,15 @@ export class LiveCricketFeedService {
             summaryScore,
             resultText: m.status ?? null,
             startedAt: m.dateTimeGMT ?? null,
-            completedAt: null,
+            completedAt: m.matchEnded ? m.dateTimeGMT ?? null : null,
             isDemo: false,
             sourceLabel: 'CricketData API',
           };
         });
 
       const cachedAt = new Date(now).toISOString();
-      this.cricApiCache = { expiresAt: now + 30_000, cachedAt, matches: mapped };
+      // Cache for 20 minutes to protect CricketData.org 100 hits/day free tier
+      this.cricApiCache = { expiresAt: now + 20 * 60_000, cachedAt, matches: mapped };
       metrics.liveFeedCacheTotal.inc({ source: 'cricketdata_api', result: 'miss' });
       return { matches: mapped, stale: false, cachedAt };
     } catch {
@@ -526,7 +533,7 @@ export class LiveCricketFeedService {
           role: p.role ?? 'Player',
         })),
       }));
-      this.squadCache.set(cricApiMatchId, { expiresAt: now + 5 * 60_000, squads });
+      this.squadCache.set(cricApiMatchId, { expiresAt: now + 60 * 60_000, squads });
       return squads;
     } catch {
       return [];
@@ -616,7 +623,7 @@ export class LiveCricketFeedService {
             : undefined,
         })),
       };
-      this.scorecardCache.set(cricApiMatchId, { expiresAt: now + 30_000, scorecard });
+      this.scorecardCache.set(cricApiMatchId, { expiresAt: now + 10 * 60_000, scorecard });
       return scorecard;
     } catch {
       return null;
