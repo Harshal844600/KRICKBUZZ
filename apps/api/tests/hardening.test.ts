@@ -26,7 +26,7 @@ describe('Hardening Suite: RSS XML, Moderation, AI Guards, Lease Mutex, Cycle Ro
           </item>
           <item>
             <title>Australia Women v South Africa Women</title>
-            <link>https://www.espncricinfo.com/ci/engine/match/999002.html</link>
+            <link>http://www.cricinfo.com/ci/engine/match/999002.html?CMP=OTC-RSS</link>
           </item>
         </channel></rss>`;
       const parsed = parseRssMatches(xml);
@@ -35,6 +35,8 @@ describe('Hardening Suite: RSS XML, Moderation, AI Guards, Lease Mutex, Cycle Ro
       expect(parsed.matches[0]?.id).toBe('rss:999001');
       expect(parsed.matches[0]?.externalUrl).toMatch(/^https:\/\/www\.espncricinfo\.com\//);
       expect(parsed.matches[1]?.status).toBe('upcoming');
+      expect(parsed.matches[1]?.id).toBe('rss:999002');
+      expect(parsed.matches[1]?.externalUrl).toMatch(/^https:\/\/www\.cricinfo\.com\//);
       expect(parsed.matches[1]?.teamA.shortName).toBe('AUS-W');
       expect(parsed.pubDate).toBe('2026-12-22T16:00:00.000Z');
     });

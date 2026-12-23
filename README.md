@@ -332,15 +332,15 @@ Follow [infrastructure/deployment/DEPLOYMENT.md](infrastructure/deployment/DEPLO
 
 | Component | Status |
 | --- | --- |
-| Full monorepo, UI/UX, cricket engine, SQL migrations, RLS, API, WS hub, simulator, arcade & quiz | Implemented, tested & running locally |
-| `@supabase/ssr` client/server/middleware (`apps/web`) | Configured with project URL & publishable key |
-| Live Groq AI (`openai/gpt-oss-20b`) | Configured in gitignored `.env` & verified live |
-| Real live cricket scores (ESPNcricinfo public RSS) | Active & verified live |
-| Full player batting/bowling scorecards & official squads | Code & API endpoint wired — awaits `CRICKETDATA_API_KEY` in `.env` |
-| Remote Supabase DB migrations & Auth cutover | Ready — awaits `DATABASE_URL`, `DIRECT_URL` & `SUPABASE_SERVICE_ROLE_KEY` |
-| Upstash Redis multi-instance verification | Implemented — awaits `REDIS_URL` |
-| Public cloud deployment & 100k-fan load test | Deployment configs ready; not yet deployed or load-tested at 100k scale (see [docs/SCALABILITY.md](docs/SCALABILITY.md)) |
-| Web Push Notification backend | Optional bonus — not yet implemented |
+| Full monorepo, UI/UX, mobile PWA, cricket engine, SQL migrations, non-recursive RLS (`002` + `005`), API, WS hub, simulator, arcade & quiz | Implemented, tested (`31/31` Vitest + 50-client WS load test) & running locally |
+| Vercel Frontend Deployment (`vercel.json` + `apps/web/vercel.json`) | Live on `main` with serverless `/api/live-scores` & `/api/live-scores/[id]`, `sw.js v3`, and remote `localhost`/LAN blocking |
+| `@supabase/ssr` client/server/middleware (`apps/web`) + direct Auth fallback | Configured with project URL & publishable key; resend-confirmation UX live |
+| Live Groq AI (`openai/gpt-oss-20b`) | Configured in gitignored `.env` & verified live (with HTTP `429` cooldown gating) |
+| Real live cricket scores (ESPNcricinfo RSS + CricketData.org merged feed) | Active & verified live locally including real-player 2-innings scorecards (`CRICKETDATA_API_KEY` set locally; add to Vercel env vars for cloud) |
+| Remote Supabase `profiles` RLS patch (`005_fix_profiles_rls_recursion.sql`) | Ready in repo — run once in Supabase SQL Editor to resolve `42P17` recursion |
+| Remote Express/WS Backend + Upstash Redis (`DATABASE_URL`, `REDIS_URL`) | Deployment configs ready (`apps/api/Dockerfile`, `railway.toml`); not yet deployed publicly |
+| Playwright E2E suite (`tests/e2e/krikbuzz.spec.ts`) | Updated with mobile overflow & `/api/live-scores` checks — Chromium not installed in this environment |
+| Web Push Notification backend & 100k-fan WAN load test | Optional / future scale milestone (see [docs/SCALABILITY.md](docs/SCALABILITY.md)) |
 
 ---
 

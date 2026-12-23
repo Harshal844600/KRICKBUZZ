@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start --port 3000",
     "typecheck": "tsc --noEmit",
-    "lint": "next lint"
+    "lint": "eslint app components hooks lib stores utils"
   },
   "dependencies": {
     "@hookform/resolvers": "^4.1.0",

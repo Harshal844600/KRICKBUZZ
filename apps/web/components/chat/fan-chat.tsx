@@ -8,6 +8,7 @@ import { api, ApiError } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLiveMatchStore } from '@/stores/live-match-store';
 import { useToastStore } from '@/stores/toast-store';
+import { isBackendConfigured } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatRelativeTime } from '@/lib/utils';
@@ -28,7 +29,12 @@ export function FanChat({
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
+  const [standaloneMode, setStandaloneMode] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setStandaloneMode(!isBackendConfigured());
+  }, []);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -123,6 +129,11 @@ export function FanChat({
       </div>
 
       <div className="border-t border-white/10 p-4">
+        {standaloneMode ? (
+          <div className="mb-2 rounded-2xl border border-[#FDE047]/35 bg-[#FDE047]/10 px-3 py-2 text-[11px] font-semibold text-[#FEF08A]">
+            Preview mode: live chat broadcasting activates once the Express + WebSocket API (<code className="text-white">NEXT_PUBLIC_API_URL</code>) is deployed.
+          </div>
+        ) : null}
         {inlineError ? (
           <div
             role="alert"

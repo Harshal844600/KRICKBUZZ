@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sparkles, Send, Mic, MicOff, Database } from 'lucide-react';
 import type { AskMatchResponse } from '@krikbuzz/shared';
 import { api, ApiError } from '@/lib/api';
+import { isBackendConfigured } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -39,6 +40,11 @@ export function AskTheMatch({ matchId = 'demo' }: { matchId?: string }) {
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [standaloneMode, setStandaloneMode] = useState(false);
+
+  useEffect(() => {
+    setStandaloneMode(!isBackendConfigured());
+  }, []);
 
   async function submitQuestion(q: string) {
     const trimmed = q.trim();
@@ -105,6 +111,13 @@ export function AskTheMatch({ matchId = 'demo' }: { matchId?: string }) {
           Zero Hallucination Guard
         </span>
       </div>
+
+      {/* Standalone notice when Express API isn't attached yet */}
+      {standaloneMode ? (
+        <div className="mt-4 rounded-2xl border border-[#FDE047]/35 bg-[#FDE047]/10 px-4 py-2.5 text-xs text-[#FEF08A]">
+          <strong>Preview mode:</strong> Ask the Match connects to your live PostgreSQL ball log once the Express API (<code className="text-white">NEXT_PUBLIC_API_URL</code>) is deployed on Railway/Render.
+        </div>
+      ) : null}
 
       {/* Quick chips — single-row snap carousel on mobile */}
       <div className="no-scrollbar mt-5 flex w-full min-w-0 flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
