@@ -1,12 +1,17 @@
 'use client';
 
-import { useState } from 'react';
-import { Radio, ClipboardList, Target, Trophy, BarChart3, Sparkles, MessageSquare, Crosshair, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import { Radio, ClipboardList, Target, Trophy, BarChart3, Sparkles, MessageSquare, Crosshair, X, Loader2, Gamepad2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useMatchSocket } from '@/hooks/useMatchSocket';
 import { useLiveMatchStore } from '@/stores/live-match-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { api } from '@/lib/api';
 import { Scoreboard } from './scoreboard';
+import { RealMatchCentre } from './real-match-centre';
+import { T20ScoresHub } from './t20-scores-hub';
 import { CommentaryFeed } from './commentary-feed';
 import { ScorecardView } from './scorecard-view';
 import { AnalyticsCharts } from './analytics-charts';
@@ -20,8 +25,8 @@ import { PredictionPanel } from '@/components/predictions/prediction-panel';
 import { LeaderboardView } from '@/components/leaderboard/leaderboard-view';
 import { FanChat } from '@/components/chat/fan-chat';
 import { AskTheMatch } from '@/components/ask/ask-the-match';
-import { Skeleton } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { cn, isBackendConfigured } from '@/lib/utils';
 
 type TabKey = 'commentary' | 'pitch' | 'scorecard' | 'predictions' | 'analytics' | 'leaderboard' | 'ask';
 
@@ -41,14 +46,80 @@ export function LiveMatchCentre({ matchId }: { matchId: string }) {
   const user = useAuthStore((s) => s.user);
   const [tab, setTab] = useState<TabKey>('commentary');
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const [fallbackMode, setFallbackMode] = useState<boolean>(false);
+
+  // If the WebSocket API isn't configured (e.g. Vercel standalone) or hasn't hydrated in 3.5s,
+  // seamlessly switch /live to real live cricket scores & Match Centre — never show a black skeleton!
+  useEffect(() => {
+    if (bucket?.scoreboard) {
+      setFallbackMode(false);
+      return;
+    }
+    if (!isBackendConfigured() || bucket?.connectionState === 'offline') {
+      setFallbackMode(true);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setFallbackMode(true);
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [bucket?.scoreboard, bucket?.connectionState]);
+
+  const realMatchesQuery = useQuery({
+    queryKey: ['matches'],
+    queryFn: () => api.listMatches(),
+    enabled: !bucket?.scoreboard && fallbackMode,
+    refetchInterval: 60_000,
+  });
 
   if (!bucket?.scoreboard) {
+    if (fallbackMode) {
+      const realMatches = (realMatchesQuery.data?.matches ?? []).filter(
+        (m) => m.id.startsWith('real:') || m.id.startsWith('rss:'),
+      );
+      const topReal =
+        realMatches.find((m) => m.status === 'live') ??
+        realMatches.find((m) => m.id.startsWith('real:')) ??
+        realMatches[0];
+
+      if (topReal) {
+        return <RealMatchCentre matchId={topReal.id} />;
+      }
+
+      if (!realMatchesQuery.isLoading) {
+        return (
+          <div className="mx-auto max-w-6xl space-y-6 px-4 pb-28 pt-28 md:px-6 md:pt-36">
+            <T20ScoresHub heading="LIVE RIGHT NOW." showSetupBanner />
+          </div>
+        );
+      }
+    }
+
     return (
-      <div className="mx-auto max-w-7xl space-y-6 px-4 pb-28 pt-28 md:px-6 md:pt-36">
-        <Skeleton className="h-64 w-full rounded-[32px]" />
-        <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-          <Skeleton className="h-96 w-full rounded-[32px]" />
-          <Skeleton className="h-96 w-full rounded-[32px]" />
+      <div className="mx-auto flex min-h-[70dvh] max-w-3xl items-center justify-center px-4 pb-28 pt-28 md:px-6 md:pt-36">
+        <div className="w-full rounded-[32px] border border-[#FDE047]/35 bg-[#141414] p-8 text-center shadow-glass">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#FDE047] text-[#0A0A0A]">
+            <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+          </span>
+          <p className="mt-4 text-[11px] font-black uppercase tracking-[0.18em] text-[#FDE047]">
+            Live Arena
+          </p>
+          <h1 className="mt-1.5 text-2xl font-black uppercase tracking-tight text-white">
+            Loading live cricket scores…
+          </h1>
+          <p className="mt-2 text-xs text-[#A3A3A3]">
+            Syncing real-time scores from our live feed and WebSocket arena.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Button asChild size="sm">
+              <Link href="/matches">All Live Matches</Link>
+            </Button>
+            <Button asChild size="sm" variant="glass">
+              <Link href="/play">
+                <Gamepad2 className="h-3.5 w-3.5" /> Play Super Over
+              </Link>
+            </Button>
+          </div>
         </div>
       </div>
     );
