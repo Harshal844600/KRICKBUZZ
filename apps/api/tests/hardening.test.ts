@@ -131,6 +131,7 @@ describe('Hardening Suite: RSS XML, Moderation, AI Guards, Lease Mutex, Cycle Ro
         LOG_LEVEL: 'error',
         DATABASE_URL: '',
         ALLOW_LOCAL_PGLITE: 'true',
+        LOCAL_PGLITE_DATA_DIR: '',
         ALLOW_LOCAL_DEV_AUTH: 'true',
         ADMIN_BOOTSTRAP_EMAILS: 'admin@hardening.test',
         AI_PROVIDER: 'none',

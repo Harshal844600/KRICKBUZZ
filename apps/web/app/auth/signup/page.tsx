@@ -23,6 +23,7 @@ export default function SignupPage() {
   const setSession = useAuthStore((s) => s.setSession);
   const pushToast = useToastStore((s) => s.push);
   const [showPassword, setShowPassword] = useState(false);
+  const [confirmEmailSent, setConfirmEmailSent] = useState<string | null>(null);
 
   const form = useForm<SignupForm>({
     resolver: zodResolver(signupSchema),
@@ -31,8 +32,9 @@ export default function SignupPage() {
 
   async function signUpWithSupabaseFallback(values: SignupForm): Promise<boolean> {
     if (!supabaseClient) return false;
+    const email = values.email.trim().toLowerCase();
     const { data, error } = await supabaseClient.auth.signUp({
-      email: values.email.trim().toLowerCase(),
+      email,
       password: values.password,
       options: { data: { name: values.name.trim() } },
     });
@@ -43,12 +45,12 @@ export default function SignupPage() {
       return true;
     }
     if (!data.session) {
+      setConfirmEmailSent(email);
       pushToast({
-        title: 'Account created!',
-        description: 'Check your email to confirm your account, then log in.',
+        title: 'Confirm your email!',
+        description: `Verification link sent to ${email}.`,
         variant: 'success',
       });
-      router.push('/auth/login');
       return true;
     }
     setSession({
@@ -211,6 +213,24 @@ export default function SignupPage() {
               </p>
             ) : null}
           </div>
+
+          {confirmEmailSent ? (
+            <div
+              role="status"
+              className="space-y-2 rounded-2xl border border-[#22C55E]/40 bg-[#22C55E]/15 px-4 py-3 text-xs font-semibold leading-relaxed text-[#86EFAC]"
+            >
+              <p className="font-black uppercase text-[#FDE047]">Account Created — Verify Email</p>
+              <p>
+                We sent a confirmation link to <strong>{confirmEmailSent}</strong>. Open that link first, then log in.
+              </p>
+              <Link
+                href="/auth/login"
+                className="inline-block rounded-full bg-[#FDE047] px-3.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-[#0A0A0A]"
+              >
+                Go to Log In
+              </Link>
+            </div>
+          ) : null}
 
           {form.formState.errors.root ? (
             <p

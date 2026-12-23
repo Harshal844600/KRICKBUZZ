@@ -69,6 +69,7 @@ describe('Krikbuzz Live API & WebSocket Integration Tests (real PostgreSQL via P
       LOG_LEVEL: 'error',
       DATABASE_URL: '',
       ALLOW_LOCAL_PGLITE: 'true',
+      LOCAL_PGLITE_DATA_DIR: '',
       ALLOW_LOCAL_DEV_AUTH: 'true',
       ADMIN_BOOTSTRAP_EMAILS: 'admin@krikbuzz.test',
       AI_PROVIDER: 'none',

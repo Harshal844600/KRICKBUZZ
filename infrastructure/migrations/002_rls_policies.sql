@@ -1,18 +1,40 @@
 -- =============================================================================
 -- KRIKBUZZ LIVE — 002_rls_policies.sql
--- Row Level Security + privilege escalation guard.
+-- Row Level Security + non-recursive SECURITY DEFINER helpers + escalation guard.
 -- Note: Server service-role bypasses RLS; server APIs enforce RBAC independently.
 -- =============================================================================
+
+-- Non-recursive RLS helper functions (SECURITY DEFINER avoids 42P17 infinite recursion)
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = auth.uid() AND p.role = 'admin'
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.current_user_role()
+RETURNS TEXT LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT p.role FROM public.profiles p WHERE p.id = auth.uid() LIMIT 1;
+$$;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated, anon, service_role;
+    REVOKE ALL ON FUNCTION public.current_user_role() FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.current_user_role() TO authenticated, anon, service_role;
+  END IF;
+END;
+$$;
 
 -- Prevent non-admin users from escalating their own role via direct Supabase updates
 CREATE OR REPLACE FUNCTION public.prevent_role_self_escalation()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
   IF NEW.role IS DISTINCT FROM OLD.role AND auth.role() <> 'service_role' THEN
-    IF NOT EXISTS (
-      SELECT 1 FROM public.profiles p
-      WHERE p.id = auth.uid() AND p.role = 'admin'
-    ) THEN
+    IF NOT public.is_admin() THEN
       RAISE EXCEPTION 'Forbidden: cannot modify user role';
     END IF;
   END IF;
@@ -39,17 +61,19 @@ ALTER TABLE public.ai_commentary ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.match_summaries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 
--- PROFILES: users read & edit own profile (cannot change role); public leaderboard reads name/avatar via API
+-- PROFILES: users read/insert/edit own profile (never self-escalate role)
 DROP POLICY IF EXISTS profiles_select_own ON public.profiles;
 CREATE POLICY profiles_select_own ON public.profiles
-  FOR SELECT USING (auth.uid() = id OR EXISTS (
-    SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin'
-  ));
+  FOR SELECT USING (auth.uid() = id OR public.is_admin());
+
+DROP POLICY IF EXISTS profiles_insert_own ON public.profiles;
+CREATE POLICY profiles_insert_own ON public.profiles
+  FOR INSERT WITH CHECK (auth.uid() = id AND role = 'fan');
 
 DROP POLICY IF EXISTS profiles_update_own ON public.profiles;
 CREATE POLICY profiles_update_own ON public.profiles
   FOR UPDATE USING (auth.uid() = id)
-  WITH CHECK (auth.uid() = id AND role = (SELECT p.role FROM public.profiles p WHERE p.id = auth.uid()));
+  WITH CHECK (auth.uid() = id AND role = public.current_user_role());
 
 -- PUBLIC READ CATALOG: teams, players, matches, innings, balls, commentary, summaries
 DROP POLICY IF EXISTS teams_public_read ON public.teams;
@@ -76,9 +100,7 @@ CREATE POLICY match_summaries_public_read ON public.match_summaries FOR SELECT U
 -- PREDICTIONS: strictly owner-scoped read/insert; scoring performed exclusively by server service role
 DROP POLICY IF EXISTS predictions_select_own ON public.predictions;
 CREATE POLICY predictions_select_own ON public.predictions
-  FOR SELECT USING (auth.uid() = user_id OR EXISTS (
-    SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin'
-  ));
+  FOR SELECT USING (auth.uid() = user_id OR public.is_admin());
 
 DROP POLICY IF EXISTS predictions_insert_own ON public.predictions;
 CREATE POLICY predictions_insert_own ON public.predictions
@@ -86,12 +108,13 @@ CREATE POLICY predictions_insert_own ON public.predictions
 
 DROP POLICY IF EXISTS prediction_results_select_own ON public.prediction_results;
 CREATE POLICY prediction_results_select_own ON public.prediction_results
-  FOR SELECT USING (EXISTS (
-    SELECT 1 FROM public.predictions pr
-    WHERE pr.id = prediction_results.prediction_id AND pr.user_id = auth.uid()
-  ) OR EXISTS (
-    SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin'
-  ));
+  FOR SELECT USING (
+    EXISTS (
+      SELECT 1 FROM public.predictions pr
+      WHERE pr.id = prediction_results.prediction_id AND pr.user_id = auth.uid()
+    )
+    OR public.is_admin()
+  );
 
 -- CHAT: public reads approved messages only; authenticated user inserts only as themselves via server moderation
 DROP POLICY IF EXISTS chat_select_approved ON public.chat_messages;
@@ -99,12 +122,10 @@ CREATE POLICY chat_select_approved ON public.chat_messages
   FOR SELECT USING (
     moderation_status = 'approved'
     OR auth.uid() = user_id
-    OR EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin')
+    OR public.is_admin()
   );
 
 -- AUDIT LOGS: admin only
 DROP POLICY IF EXISTS audit_logs_admin_read ON public.audit_logs;
 CREATE POLICY audit_logs_admin_read ON public.audit_logs
-  FOR SELECT USING (EXISTS (
-    SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin'
-  ));
+  FOR SELECT USING (public.is_admin());

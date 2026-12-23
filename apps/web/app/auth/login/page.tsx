@@ -23,24 +23,55 @@ export default function LoginPage() {
   const setSession = useAuthStore((s) => s.setSession);
   const pushToast = useToastStore((s) => s.push);
   const [showPassword, setShowPassword] = useState(false);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
+  const [resendDone, setResendDone] = useState(false);
 
   const form = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   });
 
+  async function handleResendConfirmation() {
+    if (!supabaseClient || !unconfirmedEmail || resending) return;
+    setResending(true);
+    setResendDone(false);
+    const { error } = await supabaseClient.auth.resend({
+      type: 'signup',
+      email: unconfirmedEmail,
+    });
+    setResending(false);
+    if (error) {
+      form.setError('root', { message: error.message });
+    } else {
+      setResendDone(true);
+      pushToast({ title: 'Confirmation email resent!', variant: 'success' });
+    }
+  }
+
   async function signInWithSupabaseFallback(values: LoginForm): Promise<boolean> {
     if (!supabaseClient) return false;
+    setUnconfirmedEmail(null);
+    setResendDone(false);
+    const email = values.email.trim().toLowerCase();
     const { data, error } = await supabaseClient.auth.signInWithPassword({
-      email: values.email.trim().toLowerCase(),
+      email,
       password: values.password,
     });
     if (error || !data.session || !data.user) {
+      const rawMsg = error?.message ?? '';
+      if (/email not confirmed/i.test(rawMsg)) {
+        setUnconfirmedEmail(email);
+        form.setError('root', {
+          message:
+            'Your email is not confirmed yet. Click the verification link sent to your inbox, or resend it below.',
+        });
+        return true;
+      }
       form.setError('root', {
-        message:
-          error?.message === 'Invalid login credentials'
-            ? 'Invalid email or password.'
-            : error?.message || 'Unable to sign in with Supabase Auth.',
+        message: /invalid login credentials/i.test(rawMsg)
+          ? 'Invalid email or password. If you signed up on localhost earlier, please create your account once here (or connect Supabase DATABASE_URL).'
+          : rawMsg || 'Unable to sign in with Supabase Auth.',
       });
       return true;
     }
@@ -195,12 +226,26 @@ export default function LoginPage() {
           </div>
 
           {form.formState.errors.root ? (
-            <p
+            <div
               role="alert"
-              className="rounded-2xl border border-[#EF4444]/35 bg-[#EF4444]/15 px-4 py-3 text-xs font-semibold leading-relaxed text-[#FCA5A5]"
+              className="space-y-2 rounded-2xl border border-[#EF4444]/35 bg-[#EF4444]/15 px-4 py-3 text-xs font-semibold leading-relaxed text-[#FCA5A5]"
             >
-              {form.formState.errors.root.message}
-            </p>
+              <p>{form.formState.errors.root.message}</p>
+              {unconfirmedEmail ? (
+                <button
+                  type="button"
+                  onClick={() => void handleResendConfirmation()}
+                  disabled={resending}
+                  className="rounded-full bg-[#FDE047] px-3.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-[#0A0A0A] hover:bg-[#FEF08A] disabled:opacity-60"
+                >
+                  {resending
+                    ? 'Sending…'
+                    : resendDone
+                      ? 'Sent! Check inbox'
+                      : 'Resend Confirmation Email'}
+                </button>
+              ) : null}
+            </div>
           ) : null}
 
           <Button type="submit" size="lg" className="w-full" disabled={form.formState.isSubmitting}>

@@ -115,6 +115,9 @@ class PgliteDatabaseClient implements DatabaseClient {
 
   static async create(dataDir?: string): Promise<PgliteDatabaseClient> {
     const { PGlite } = await import('@electric-sql/pglite');
+    if (dataDir) {
+      await fs.mkdir(dataDir, { recursive: true });
+    }
     const instance = dataDir ? new PGlite(dataDir) : new PGlite();
     await instance.waitReady;
     const client = new PgliteDatabaseClient(instance);
