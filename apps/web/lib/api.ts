@@ -232,18 +232,22 @@ export const api = {
           totals?: { r: number; w: number; o: string };
         }>;
       } | null;
+      reason?: string;
+      configured?: boolean;
     };
     const isRss = matchOrApiId.startsWith('rss:');
     const normalizedId =
       isRss || matchOrApiId.startsWith('real:') ? matchOrApiId : `real:${matchOrApiId}`;
     const rawApiId = normalizedId.startsWith('real:') ? normalizedId.slice(5) : null;
     const fetchVercel = async () => {
-      const res = await fetch(`/api/live-scores/${encodeURIComponent(normalizedId)}`, {
-        cache: 'no-store',
-      });
-      if (!res.ok) return { scorecard: null };
+      const res = await fetch(`/api/live-scores/${encodeURIComponent(normalizedId)}`);
+      if (!res.ok) return { scorecard: null, reason: 'upstream_error' };
       const data = (await res.json()) as ScorecardRes;
-      return { scorecard: data.scorecard ?? null };
+      return {
+        scorecard: data.scorecard ?? null,
+        reason: data.reason,
+        configured: data.configured,
+      };
     };
     if (isRss || (!isBackendConfigured() && typeof window !== 'undefined')) return fetchVercel();
     try {

@@ -83,7 +83,8 @@ export function RealMatchCentre({ matchId }: { matchId: string }) {
     queryKey: ['real-scorecard', matchId],
     queryFn: () => api.getRealScorecard(matchId),
     enabled: canLoadStats,
-    refetchInterval: 60_000,
+    staleTime: 10 * 60_000,
+    refetchInterval: 10 * 60_000,
   });
 
   const squadQuery = useQuery({
@@ -611,12 +612,16 @@ export function RealMatchCentre({ matchId }: { matchId: string }) {
                 ) : (
                   <>
                     <p className="text-sm font-black text-white">
-                      Player-by-player scorecard not published yet
+                      {scorecardQuery.data?.reason === 'quota_exceeded'
+                        ? 'Daily scorecard sync limit reached'
+                        : 'Player-by-player scorecard not published yet'}
                     </p>
                     <p className="mx-auto max-w-md text-xs text-[#A3A3A3]">
-                      {match.summaryScore
-                        ? `Current verified score: ${match.summaryScore}. Full batting and bowling tables will appear here automatically once available from the official feed.`
-                        : 'Full batting and bowling tables will appear here automatically once play begins and the official scorecard is published.'}
+                      {scorecardQuery.data?.reason === 'quota_exceeded'
+                        ? 'Showing verified live match totals above. Full batting & bowling tables automatically resume when the daily feed quota resets.'
+                        : match.summaryScore
+                          ? `Current verified score: ${match.summaryScore}. Full batting and bowling tables will appear here automatically once available from the official feed.`
+                          : 'Full batting and bowling tables will appear here automatically once play begins and the official scorecard is published.'}
                     </p>
                     {match.externalUrl ? (
                       <Button asChild size="sm">

@@ -4,9 +4,10 @@ import {
   fetchSquadById,
   findBestCricScoreMatch,
   getCricScoreIndex,
+  getCricketDataApiKey,
 } from '@/lib/cricscore-resolver';
 
-export const revalidate = 600;
+export const dynamic = 'force-dynamic';
 
 const RSS_FEED_URL = 'https://static.cricinfo.com/rss/livescores.xml';
 
@@ -72,7 +73,7 @@ export async function GET(
   const rawId = decodeURIComponent(id).trim();
   const url = new URL(req.url);
   const includeSquad = url.searchParams.get('includeSquad') === '1';
-  const apiKey = process.env.CRICKETDATA_API_KEY?.trim();
+  const apiKey = getCricketDataApiKey();
 
   if (!apiKey) {
     return NextResponse.json(
@@ -80,9 +81,10 @@ export async function GET(
         scorecard: null,
         squads: [],
         configured: false,
+        reason: 'missing_key',
         error: 'Live player scorecard feed is currently syncing.',
       },
-      { status: 200 },
+      { status: 200, headers: { 'Cache-Control': 'no-store' } },
     );
   }
 
@@ -93,8 +95,21 @@ export async function GET(
     const numericId = rawId.slice(4);
     const rssInfo = await resolveRssMatchInfo(numericId);
     if (rssInfo) {
-      const entries = await getCricScoreIndex(apiKey);
-      const match = findBestCricScoreMatch(entries, rssInfo);
+      const idxRes = await getCricScoreIndex(apiKey);
+      if (idxRes.entries.length === 0 && idxRes.reason) {
+        return NextResponse.json(
+          {
+            scorecard: null,
+            squads: [],
+            configured: true,
+            reason: idxRes.reason,
+            hitsToday: idxRes.hitsToday,
+            hitsLimit: idxRes.hitsLimit,
+          },
+          { status: 200, headers: { 'Cache-Control': 'no-store' } },
+        );
+      }
+      const match = findBestCricScoreMatch(idxRes.entries, rssInfo);
       if (match) cricApiId = match.id;
     }
   } else if (/^[0-9a-f-]{20,}$/i.test(rawId)) {
@@ -107,21 +122,36 @@ export async function GET(
         scorecard: null,
         squads: [],
         configured: true,
+        reason: 'not_published',
         error: 'Player-by-player scorecard is not yet published for this fixture.',
       },
-      { status: 200 },
+      { status: 200, headers: { 'Cache-Control': 'no-store' } },
     );
   }
 
-  const [scorecard, squads] = await Promise.all([
+  const [scRes, squads] = await Promise.all([
     fetchScorecardById(apiKey, cricApiId),
     includeSquad ? fetchSquadById(apiKey, cricApiId) : Promise.resolve([]),
   ]);
 
-  return NextResponse.json({
-    scorecard,
-    squads,
-    resolvedId: cricApiId,
-    configured: true,
-  });
+  const hasInnings = Boolean(scRes.scorecard && scRes.scorecard.innings.length > 0);
+  // Vercel Edge CDN caches successful scorecards globally across all users to protect the 100 hits/day quota!
+  const cacheControl = hasInnings
+    ? scRes.isCompleted
+      ? 'public, s-maxage=86400, stale-while-revalidate=604800'
+      : 'public, s-maxage=900, stale-while-revalidate=3600'
+    : 'no-store';
+
+  return NextResponse.json(
+    {
+      scorecard: scRes.scorecard,
+      squads,
+      resolvedId: cricApiId,
+      configured: true,
+      reason: scRes.reason,
+      hitsToday: scRes.hitsToday,
+      hitsLimit: scRes.hitsLimit,
+    },
+    { headers: { 'Cache-Control': cacheControl } },
+  );
 }

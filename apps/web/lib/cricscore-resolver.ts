@@ -51,16 +51,62 @@ export interface NormalizedSquad {
   players: Array<{ id: string; name: string; role: string }>;
 }
 
-const CRICSCORE_TTL_MS = 30 * 60_000; // 30m cache (1 hit / 30m for 207 matches!)
+export type ScorecardErrorReason =
+  | 'missing_key'
+  | 'quota_exceeded'
+  | 'invalid_key'
+  | 'not_published'
+  | 'upstream_error';
+
+export interface ScorecardFetchResult {
+  scorecard: NormalizedScorecard | null;
+  isCompleted: boolean;
+  reason?: ScorecardErrorReason;
+  hitsToday?: number;
+  hitsLimit?: number;
+}
+
+export interface CricScoreIndexResult {
+  entries: CricScoreEntry[];
+  reason?: ScorecardErrorReason;
+  hitsToday?: number;
+  hitsLimit?: number;
+}
+
+const CRICSCORE_TTL_MS = 30 * 60_000; // 30m cache (1 hit / 30m for 207 matches)
 const SCORECARD_LIVE_TTL_MS = 15 * 60_000; // 15m cache for live match scorecards
 const SCORECARD_DONE_TTL_MS = 24 * 60 * 60_000; // 24h cache for completed match scorecards
 const SQUAD_TTL_MS = 2 * 60 * 60_000; // 2h cache
 
 const g = globalThis as typeof globalThis & {
-  __krikbuzzCricScoreCache?: { expiresAt: number; entries: CricScoreEntry[] };
-  __krikbuzzScorecardCache?: Map<string, { expiresAt: number; scorecard: NormalizedScorecard }>;
+  __krikbuzzCricScoreCache?: {
+    expiresAt: number;
+    entries: CricScoreEntry[];
+    hitsToday?: number;
+    hitsLimit?: number;
+  };
+  __krikbuzzScorecardCache?: Map<
+    string,
+    { expiresAt: number; scorecard: NormalizedScorecard; isCompleted: boolean }
+  >;
   __krikbuzzSquadCache?: Map<string, { expiresAt: number; squads: NormalizedSquad[] }>;
 };
+
+export function getCricketDataApiKey(): string | null {
+  const raw =
+    process.env.CRICKETDATA_API_KEY ??
+    process.env.CRICAPI_KEY ??
+    '';
+  const cleaned = raw.trim().replace(/^["']+|["']+$/g, '').trim();
+  return cleaned.length >= 10 ? cleaned : null;
+}
+
+function classifyApiFailure(reasonRaw: string | undefined): ScorecardErrorReason {
+  const text = (reasonRaw ?? '').toLowerCase();
+  if (/hit|limit|quota|exceed/.test(text)) return 'quota_exceeded';
+  if (/invalid|apikey|unauthoriz|blocked/.test(text)) return 'invalid_key';
+  return 'upstream_error';
+}
 
 export function cleanTeamLabel(raw: string | undefined): { name: string; short: string } {
   if (!raw) return { name: 'Team', short: 'TBD' };
@@ -119,16 +165,13 @@ export function findBestCricScoreMatch(
     const combinedScore = `${e.t1s ?? ''} ${e.t2s ?? ''}`;
     let score = 0;
 
-    // Strongest match: exact runs/wickets match (e.g. 162/10 and 163/5)
     for (const tok of exactScoreTokens) {
       if (combinedScore.includes(tok)) score += 100;
     }
-    // Secondary match: runs match (handles minor wicket/over lag between RSS and API)
     for (const tok of runTokens) {
       if (new RegExp(`\\b${tok}(?:/|\\b)`).test(combinedScore)) score += 20;
     }
 
-    // Prefer live matches slightly, then most recent dateTimeGMT
     if (e.ms === 'live') score += 12;
     else if (e.ms === 'result') score += 6;
     const ts = e.dateTimeGMT ? Date.parse(e.dateTimeGMT) : 0;
@@ -141,36 +184,63 @@ export function findBestCricScoreMatch(
   return scored[0]?.entry ?? null;
 }
 
-export async function getCricScoreIndex(apiKey: string): Promise<CricScoreEntry[]> {
+export async function getCricScoreIndex(apiKey: string): Promise<CricScoreIndexResult> {
   const now = Date.now();
   if (g.__krikbuzzCricScoreCache && g.__krikbuzzCricScoreCache.expiresAt > now) {
-    return g.__krikbuzzCricScoreCache.entries;
+    return {
+      entries: g.__krikbuzzCricScoreCache.entries,
+      hitsToday: g.__krikbuzzCricScoreCache.hitsToday,
+      hitsLimit: g.__krikbuzzCricScoreCache.hitsLimit,
+    };
   }
 
   try {
     const res = await fetch(
       `https://api.cricapi.com/v1/cricScore?apikey=${encodeURIComponent(apiKey)}`,
-      { next: { revalidate: 1800 }, signal: AbortSignal.timeout(8000) },
+      { cache: 'no-store', signal: AbortSignal.timeout(8000) },
     );
-    if (!res.ok) return g.__krikbuzzCricScoreCache?.entries ?? [];
-    const json = (await res.json()) as { status?: string; data?: CricScoreEntry[] };
+    if (!res.ok) {
+      return {
+        entries: g.__krikbuzzCricScoreCache?.entries ?? [],
+        reason: 'upstream_error',
+      };
+    }
+    const json = (await res.json()) as {
+      status?: string;
+      reason?: string;
+      info?: { hitsToday?: number; hitsLimit?: number };
+      data?: CricScoreEntry[];
+    };
     if (json.status !== 'success' || !Array.isArray(json.data)) {
-      return g.__krikbuzzCricScoreCache?.entries ?? [];
+      return {
+        entries: g.__krikbuzzCricScoreCache?.entries ?? [],
+        reason: classifyApiFailure(json.reason),
+        hitsToday: json.info?.hitsToday,
+        hitsLimit: json.info?.hitsLimit,
+      };
     }
     g.__krikbuzzCricScoreCache = {
       expiresAt: now + CRICSCORE_TTL_MS,
       entries: json.data,
+      hitsToday: json.info?.hitsToday,
+      hitsLimit: json.info?.hitsLimit,
     };
-    return json.data;
+    return {
+      entries: json.data,
+      hitsToday: json.info?.hitsToday,
+      hitsLimit: json.info?.hitsLimit,
+    };
   } catch {
-    return g.__krikbuzzCricScoreCache?.entries ?? [];
+    return {
+      entries: g.__krikbuzzCricScoreCache?.entries ?? [],
+      reason: 'upstream_error',
+    };
   }
 }
 
 function formatInningLabel(raw: string | undefined, idx: number): string {
   const cleaned = (raw ?? '').replace(/\s+/g, ' ').trim();
   if (!cleaned) return `Innings ${idx + 1}`;
-  // Title-case raw CricketData strings like "bangladesh women Inning 1"
   return cleaned
     .replace(/\bInning\s+(\d+)\b/i, 'Innings $1')
     .replace(/\b[a-z]/g, (c) => c.toUpperCase());
@@ -179,24 +249,28 @@ function formatInningLabel(raw: string | undefined, idx: number): string {
 export async function fetchScorecardById(
   apiKey: string,
   cricApiId: string,
-): Promise<NormalizedScorecard | null> {
+): Promise<ScorecardFetchResult> {
   if (!g.__krikbuzzScorecardCache) {
     g.__krikbuzzScorecardCache = new Map();
   }
   const now = Date.now();
   const cached = g.__krikbuzzScorecardCache.get(cricApiId);
   if (cached && cached.expiresAt > now) {
-    return cached.scorecard;
+    return { scorecard: cached.scorecard, isCompleted: cached.isCompleted };
   }
 
   try {
     const res = await fetch(
       `https://api.cricapi.com/v1/match_scorecard?apikey=${encodeURIComponent(apiKey)}&id=${encodeURIComponent(cricApiId)}`,
-      { next: { revalidate: 900 }, signal: AbortSignal.timeout(8000) },
+      { cache: 'no-store', signal: AbortSignal.timeout(8000) },
     );
-    if (!res.ok) return null;
+    if (!res.ok) {
+      return { scorecard: null, isCompleted: false, reason: 'upstream_error' };
+    }
     const json = (await res.json()) as {
       status?: string;
+      reason?: string;
+      info?: { hitsToday?: number; hitsLimit?: number };
       data?: {
         id?: string;
         name?: string;
@@ -229,7 +303,16 @@ export async function fetchScorecardById(
         }>;
       };
     };
-    if (json.status !== 'success' || !json.data) return null;
+    if (json.status !== 'success' || !json.data) {
+      return {
+        scorecard: null,
+        isCompleted: false,
+        reason: classifyApiFailure(json.reason),
+        hitsToday: json.info?.hitsToday,
+        hitsLimit: json.info?.hitsLimit,
+      };
+    }
+
     const d = json.data;
     const scorecard: NormalizedScorecard = {
       id: d.id ?? cricApiId,
@@ -270,16 +353,25 @@ export async function fetchScorecardById(
       })),
     };
 
-    const isDone =
+    const isCompleted =
       Boolean(d.matchEnded) ||
       /\bwon by\b|\bno result\b|\bmatch tied\b|\bdraw\b|\babandoned\b/i.test(d.status ?? '');
-    g.__krikbuzzScorecardCache.set(cricApiId, {
-      expiresAt: now + (isDone ? SCORECARD_DONE_TTL_MS : SCORECARD_LIVE_TTL_MS),
+    if (scorecard.innings.length > 0) {
+      g.__krikbuzzScorecardCache.set(cricApiId, {
+        expiresAt: now + (isCompleted ? SCORECARD_DONE_TTL_MS : SCORECARD_LIVE_TTL_MS),
+        scorecard,
+        isCompleted,
+      });
+    }
+    return {
       scorecard,
-    });
-    return scorecard;
+      isCompleted,
+      reason: scorecard.innings.length === 0 ? 'not_published' : undefined,
+      hitsToday: json.info?.hitsToday,
+      hitsLimit: json.info?.hitsLimit,
+    };
   } catch {
-    return null;
+    return { scorecard: null, isCompleted: false, reason: 'upstream_error' };
   }
 }
 
@@ -299,7 +391,7 @@ export async function fetchSquadById(
   try {
     const res = await fetch(
       `https://api.cricapi.com/v1/match_squad?apikey=${encodeURIComponent(apiKey)}&id=${encodeURIComponent(cricApiId)}`,
-      { next: { revalidate: 7200 }, signal: AbortSignal.timeout(8000) },
+      { cache: 'no-store', signal: AbortSignal.timeout(8000) },
     );
     if (!res.ok) return [];
     const json = (await res.json()) as {

@@ -109,7 +109,8 @@ function InlineScorecardPanel({
     queryKey: ['real-scorecard', match.id],
     queryFn: () => api.getRealScorecard(match.id),
     enabled: canLoadCard,
-    refetchInterval: 60_000,
+    staleTime: 10 * 60_000,
+    refetchInterval: match.status === 'completed' ? false : 10 * 60_000,
   });
 
   const parsedSides = parseScoreSides(match.summaryScore);
@@ -351,7 +352,9 @@ function InlineScorecardPanel({
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-[11px] text-[#A3A3A3]">
             <span>
-              Live verified score summary synced automatically — full player-by-player tables appear once published for this fixture.
+              {realCardQuery.data?.reason === 'quota_exceeded'
+                ? 'Daily scorecard feed limit reached — showing verified match totals until reset.'
+                : 'Live verified score summary synced automatically — full player-by-player tables appear once published for this fixture.'}
             </span>
             <Link href={`/matches/${encodeURIComponent(match.id)}`} className="shrink-0 font-black uppercase text-[#FDE047] hover:underline">
               Open Full Match Centre →

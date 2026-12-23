@@ -4,6 +4,8 @@ import {
   cleanTeamLabel,
   findBestCricScoreMatch,
   getCricScoreIndex,
+  getCricketDataApiKey,
+  type CricScoreIndexResult,
   type CricScoreEntry,
 } from '@/lib/cricscore-resolver';
 
@@ -244,12 +246,12 @@ function mapCricScoreToMatchItem(e: CricScoreEntry): MatchListItem {
 }
 
 export async function GET() {
-  const apiKey = process.env.CRICKETDATA_API_KEY?.trim();
+  const apiKey = getCricketDataApiKey();
 
   // Fetch both official feeds in parallel:
   // - ESPNcricinfo RSS (keyless, 60s cache) gives ultra-fresh live scores + official external links
   // - CricketData.org /v1/cricScore (30m cache, 1 hit for 207 matches!) unlocks full real-player scorecards
-  const [rssRes, cricEntries] = await Promise.all([
+  const [rssRes, cricRes] = await Promise.all([
     fetch(RSS_FEED_URL, {
       next: { revalidate: 60 },
       headers: { 'User-Agent': 'KrikbuzzLive/1.0 (+RSS-reader)' },
@@ -257,8 +259,11 @@ export async function GET() {
     })
       .then(async (res) => (res.ok ? parseRssSafely(await res.text()) : { matches: [], pubDate: null }))
       .catch(() => ({ matches: [] as MatchListItem[], pubDate: null as string | null })),
-    apiKey ? getCricScoreIndex(apiKey) : Promise.resolve([] as CricScoreEntry[]),
+    apiKey
+      ? getCricScoreIndex(apiKey)
+      : Promise.resolve({ entries: [] as CricScoreEntry[], reason: 'missing_key' } as CricScoreIndexResult),
   ]);
+  const cricEntries = cricRes.entries;
 
   const promotedIds = new Set<string>();
 
@@ -318,19 +323,36 @@ export async function GET() {
 
   if (combined.length === 0) {
     return NextResponse.json(
-      { matches: [], realFeedConfigured: false, realFeedSource: 'none', realFeedUpdatedAt: null },
-      { status: 502 },
+      {
+        matches: [],
+        realFeedConfigured: Boolean(apiKey),
+        realFeedSource: 'none',
+        realFeedUpdatedAt: null,
+        reason: cricRes.reason ?? 'upstream_error',
+      },
+      { status: 502, headers: { 'Cache-Control': 'no-store' } },
     );
   }
 
   const primarySource = cricEntries.length > 0 ? 'cricketdata_api' : 'espncricinfo_rss';
+  const cacheHeader =
+    cricEntries.length > 0
+      ? 'public, s-maxage=300, stale-while-revalidate=1800'
+      : 'public, s-maxage=60, stale-while-revalidate=300';
 
-  return NextResponse.json({
-    matches: combined,
-    realFeedConfigured: true,
-    realFeedSource: primarySource,
-    realFeedUpdatedAt: rssRes.pubDate ?? new Date().toISOString(),
-    showOnlyReal: true,
-    source: primarySource,
-  });
+  return NextResponse.json(
+    {
+      matches: combined,
+      realFeedConfigured: true,
+      realFeedSource: primarySource,
+      realFeedUpdatedAt: rssRes.pubDate ?? new Date().toISOString(),
+      showOnlyReal: true,
+      source: primarySource,
+      scorecardProviderConfigured: Boolean(apiKey),
+      reason: cricEntries.length === 0 ? cricRes.reason : undefined,
+      hitsToday: cricRes.hitsToday,
+      hitsLimit: cricRes.hitsLimit,
+    },
+    { headers: { 'Cache-Control': cacheHeader } },
+  );
 }
