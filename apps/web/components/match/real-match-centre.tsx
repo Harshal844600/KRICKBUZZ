@@ -65,7 +65,8 @@ function WicketStumpsMeter({ wickets, label }: { wickets: number; label: string 
 
 export function RealMatchCentre({ matchId }: { matchId: string }) {
   const isRealApi = matchId.startsWith('real:');
-  const rawApiId = isRealApi ? matchId.slice(5) : null;
+  const isRealRss = matchId.startsWith('rss:');
+  const canLoadStats = isRealApi || isRealRss;
 
   const [tab, setTab] = useState<DetailTab>('overview');
   const [countdown, setCountdown] = useState(POLL_SECONDS);
@@ -79,16 +80,16 @@ export function RealMatchCentre({ matchId }: { matchId: string }) {
   });
 
   const scorecardQuery = useQuery({
-    queryKey: ['real-scorecard', rawApiId],
-    queryFn: () => api.getRealScorecard(rawApiId!),
-    enabled: Boolean(rawApiId),
-    refetchInterval: POLL_SECONDS * 1000,
+    queryKey: ['real-scorecard', matchId],
+    queryFn: () => api.getRealScorecard(matchId),
+    enabled: canLoadStats,
+    refetchInterval: 60_000,
   });
 
   const squadQuery = useQuery({
-    queryKey: ['real-squad', rawApiId],
-    queryFn: () => api.getRealSquad(rawApiId!),
-    enabled: Boolean(rawApiId),
+    queryKey: ['real-squad', matchId],
+    queryFn: () => api.getRealSquad(matchId),
+    enabled: canLoadStats && tab === 'squads',
   });
 
   const match = matchesQuery.data?.matches.find((m) => m.id === matchId) ?? null;
@@ -139,7 +140,7 @@ export function RealMatchCentre({ matchId }: { matchId: string }) {
     setCountdown(POLL_SECONDS);
     await Promise.all([
       matchesQuery.refetch(),
-      rawApiId ? scorecardQuery.refetch() : Promise.resolve(),
+      canLoadStats ? scorecardQuery.refetch() : Promise.resolve(),
     ]);
   }
 
@@ -444,26 +445,34 @@ export function RealMatchCentre({ matchId }: { matchId: string }) {
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#FDE047]">
                 Full Player Stats &amp; Squads
               </p>
-              {isRealApi ? (
-                <p className="mt-3 text-sm text-white/85">
-                  Player-by-player batting, bowling, toss, and official squads are unlocked for this match! Switch to the <strong className="text-[#FDE047]">Scorecard</strong> or <strong className="text-[#FDE047]">Squads</strong> tab.
-                </p>
+              {scorecardQuery.data?.scorecard?.innings.length ? (
+                <>
+                  <p className="mt-3 text-sm text-white/85">
+                    Verified batting tables, bowling figures, and match status are live for this fixture. Switch to the <strong className="text-[#FDE047]">Scorecard</strong> or <strong className="text-[#FDE047]">Squads</strong> tab to explore every player.
+                  </p>
+                  <Button size="sm" className="mt-4" onClick={() => setTab('scorecard')}>
+                    <ClipboardList className="h-3.5 w-3.5" /> Open Full Scorecard
+                  </Button>
+                </>
               ) : (
                 <>
                   <p className="mt-3 text-xs leading-relaxed text-[#A3A3A3]">
-                    This match is streaming live from ESPNcricinfo&apos;s official keyless RSS feed (real scores &amp; status without inventing fake players). Add a free{' '}
-                    <code className="rounded bg-black/50 px-1.5 py-0.5 text-[#FDE047]">
-                      CRICKETDATA_API_KEY
-                    </code>{' '}
-                    in Vercel → Environment Variables to unlock full player-by-player batting tables, bowling figures, toss &amp; official squads inside this Match Centre.
+                    {scorecardQuery.isLoading
+                      ? 'Syncing live batting and bowling figures for this fixture…'
+                      : 'Verified team scores, wickets in hand, and chase status are live above. Individual batting & bowling tables appear automatically as soon as the official scorecard is published.'}
                   </p>
-                  {match.externalUrl ? (
-                    <Button asChild size="sm" variant="outline" className="mt-4">
-                      <a href={match.externalUrl} target="_blank" rel="noopener noreferrer">
-                        View Full Scorecard on ESPNcricinfo <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button size="sm" variant="glass" onClick={() => setTab('scorecard')}>
+                      Check Scorecard
                     </Button>
-                  ) : null}
+                    {match.externalUrl ? (
+                      <Button asChild size="sm" variant="outline">
+                        <a href={match.externalUrl} target="_blank" rel="noopener noreferrer">
+                          Official Commentary <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </Button>
+                    ) : null}
+                  </div>
                 </>
               )}
             </div>
@@ -478,7 +487,7 @@ export function RealMatchCentre({ matchId }: { matchId: string }) {
             exit={{ opacity: 0, y: -6 }}
             className="glass-panel-dark p-5 sm:p-6"
           >
-            {isRealApi && scorecardQuery.data?.scorecard?.innings.length ? (
+            {canLoadStats && scorecardQuery.data?.scorecard?.innings.length ? (
               <div className="space-y-5">
                 {scorecardQuery.data.scorecard.toss ? (
                   <p className="text-xs font-semibold text-[#FDE047]">
@@ -590,22 +599,34 @@ export function RealMatchCentre({ matchId }: { matchId: string }) {
                 })()}
               </div>
             ) : (
-              <div className="space-y-3 py-6 text-center">
-                <p className="text-sm font-black text-white">
-                  {isRealApi && scorecardQuery.isLoading
-                    ? 'Loading full player scorecard…'
-                    : 'Detailed player scorecard requires CRICKETDATA_API_KEY'}
-                </p>
-                <p className="mx-auto max-w-md text-xs text-[#A3A3A3]">
-                  We never fabricate player names or stats. Get a free API key at cricketdata.org (100 calls/day free) and set <code className="text-[#FDE047]">CRICKETDATA_API_KEY</code> in Vercel Env Vars to stream real player scorecards here.
-                </p>
-                {match.externalUrl ? (
-                  <Button asChild size="sm">
-                    <a href={match.externalUrl} target="_blank" rel="noopener noreferrer">
-                      Open Official ESPNcricinfo Scorecard <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  </Button>
-                ) : null}
+              <div className="space-y-4 py-6 text-center">
+                {canLoadStats && scorecardQuery.isLoading ? (
+                  <>
+                    <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#FDE047]" aria-hidden="true" />
+                    <p className="text-sm font-black text-white">Loading full player scorecard…</p>
+                    <p className="mx-auto max-w-md text-xs text-[#A3A3A3]">
+                      Fetching verified batting and bowling figures directly from our live cricket feed.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm font-black text-white">
+                      Player-by-player scorecard not published yet
+                    </p>
+                    <p className="mx-auto max-w-md text-xs text-[#A3A3A3]">
+                      {match.summaryScore
+                        ? `Current verified score: ${match.summaryScore}. Full batting and bowling tables will appear here automatically once available from the official feed.`
+                        : 'Full batting and bowling tables will appear here automatically once play begins and the official scorecard is published.'}
+                    </p>
+                    {match.externalUrl ? (
+                      <Button asChild size="sm">
+                        <a href={match.externalUrl} target="_blank" rel="noopener noreferrer">
+                          Open Official ESPNcricinfo Scorecard <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </Button>
+                    ) : null}
+                  </>
+                )}
               </div>
             )}
           </motion.section>
@@ -619,7 +640,7 @@ export function RealMatchCentre({ matchId }: { matchId: string }) {
             exit={{ opacity: 0, y: -6 }}
             className="glass-panel-dark p-5 sm:p-6"
           >
-            {isRealApi && (squadQuery.data?.squads.length ?? 0) > 0 ? (
+            {canLoadStats && (squadQuery.data?.squads.length ?? 0) > 0 ? (
               <div className="grid gap-4 sm:grid-cols-2">
                 {squadQuery.data!.squads.map((sq) => (
                   <div key={sq.teamName} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
@@ -639,10 +660,19 @@ export function RealMatchCentre({ matchId }: { matchId: string }) {
               </div>
             ) : (
               <div className="py-6 text-center">
-                <p className="text-sm font-black text-white">Official squads not loaded yet</p>
-                <p className="mt-1 text-xs text-[#A3A3A3]">
-                  Add <code className="text-[#FDE047]">CRICKETDATA_API_KEY</code> to unlock verified playing XIs and squad lists directly inside Krikbuzz Live.
-                </p>
+                {canLoadStats && squadQuery.isLoading ? (
+                  <>
+                    <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#FDE047]" aria-hidden="true" />
+                    <p className="mt-2 text-sm font-black text-white">Loading official squads…</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm font-black text-white">Official squads not published yet</p>
+                    <p className="mt-1 text-xs text-[#A3A3A3]">
+                      Verified playing XIs and squad lists will display here once released by the official match feed.
+                    </p>
+                  </>
+                )}
               </div>
             )}
           </motion.section>

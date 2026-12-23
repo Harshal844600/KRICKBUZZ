@@ -1,16 +1,24 @@
 import { NextResponse } from 'next/server';
 import type { MatchListItem } from '@krikbuzz/shared';
+import {
+  cleanTeamLabel,
+  findBestCricScoreMatch,
+  getCricScoreIndex,
+  type CricScoreEntry,
+} from '@/lib/cricscore-resolver';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 const RSS_FEED_URL = 'https://static.cricinfo.com/rss/livescores.xml';
 
 const TEAM_COLORS: Record<string, string> = {
   IND: '#3B82F6',
   'IND-W': '#3B82F6',
+  INDW: '#3B82F6',
   SL: '#1D4ED8',
   AUS: '#FACC15',
   'AUS-W': '#FACC15',
+  AUSW: '#FACC15',
   SA: '#16A34A',
   'SA-W': '#16A34A',
   ENG: '#EF4444',
@@ -18,8 +26,10 @@ const TEAM_COLORS: Record<string, string> = {
   PAK: '#15803D',
   NZ: '#171717',
   'NZ-W': '#171717',
+  NZW: '#171717',
   BAN: '#059669',
   'BAN-W': '#059669',
+  BANW: '#059669',
   WI: '#7F1D1D',
   AFG: '#2563EB',
   MM: '#FDE047',
@@ -186,90 +196,60 @@ function parseRssSafely(xml: string): { matches: MatchListItem[]; pubDate: strin
   return { matches: items, pubDate };
 }
 
-async function fetchCricketDataMatches(apiKey: string): Promise<MatchListItem[]> {
-  try {
-    const res = await fetch(
-      `https://api.cricapi.com/v1/currentMatches?apikey=${encodeURIComponent(apiKey)}&offset=0`,
-      { next: { revalidate: 1200 }, signal: AbortSignal.timeout(7000) },
-    );
-    if (!res.ok) return [];
-    const json = (await res.json()) as {
-      status?: string;
-      data?: Array<{
-        id: string;
-        name: string;
-        matchType?: string;
-        status?: string;
-        venue?: string;
-        dateTimeGMT?: string;
-        teams?: string[];
-        teamInfo?: Array<{ name: string; shortname?: string; img?: string }>;
-        score?: Array<{ r: number; w: number; o: number; inning: string }>;
-        matchStarted?: boolean;
-        matchEnded?: boolean;
-      }>;
-    };
-    if (json.status !== 'success' || !Array.isArray(json.data)) return [];
-    return json.data.slice(0, 15).map((m) => {
-      const tAName = m.teamInfo?.[0]?.name ?? m.teams?.[0] ?? 'Team A';
-      const tBName = m.teamInfo?.[1]?.name ?? m.teams?.[1] ?? 'Team B';
-      const tAShort = (m.teamInfo?.[0]?.shortname ?? makeShortCode(tAName)).toUpperCase();
-      const tBShort = (m.teamInfo?.[1]?.shortname ?? makeShortCode(tBName)).toUpperCase();
-      const summaryScore =
-        Array.isArray(m.score) && m.score.length > 0
-          ? m.score.map((s) => `${s.r}/${s.w} (${s.o})`).join(' · ')
-          : null;
-      const status: MatchListItem['status'] = m.matchEnded
-        ? 'completed'
-        : m.matchStarted
-          ? 'live'
-          : 'upcoming';
-      return {
-        id: `real:${m.id}`,
-        name: m.name,
-        venue: m.venue ?? 'International Venue',
-        format: (m.matchType ?? 'T20').toUpperCase(),
-        status,
-        currentCycle: 1,
-        maxOvers: m.matchType === 't20' ? 20 : m.matchType === 'odi' ? 50 : 90,
-        lastSeq: 0,
-        teamA: {
-          id: `real-ta-${m.id}`,
-          name: tAName,
-          shortName: tAShort,
-          primaryColor: TEAM_COLORS[tAShort] ?? '#FDE047',
-          secondaryColor: '#0A0A0A',
-          logoUrl: m.teamInfo?.[0]?.img ?? null,
-        },
-        teamB: {
-          id: `real-tb-${m.id}`,
-          name: tBName,
-          shortName: tBShort,
-          primaryColor: TEAM_COLORS[tBShort] ?? '#60A5FA',
-          secondaryColor: '#0A0A0A',
-          logoUrl: m.teamInfo?.[1]?.img ?? null,
-        },
-        summaryScore,
-        resultText: m.status ?? null,
-        startedAt: m.dateTimeGMT ?? null,
-        completedAt: m.matchEnded ? m.dateTimeGMT ?? null : null,
-        isDemo: false,
-        sourceLabel: 'CricketData API',
-        updatedAtLabel: new Date().toISOString(),
-      };
-    });
-  } catch {
-    return [];
-  }
+function mapCricScoreToMatchItem(e: CricScoreEntry): MatchListItem {
+  const tA = cleanTeamLabel(e.t1);
+  const tB = cleanTeamLabel(e.t2);
+  const shortA = tA.short || makeShortCode(tA.name);
+  const shortB = tB.short || makeShortCode(tB.name);
+  const scoreParts = [
+    e.t1s ? `${shortA} ${e.t1s}` : null,
+    e.t2s ? `${shortB} ${e.t2s}` : null,
+  ].filter(Boolean);
+  const status: MatchListItem['status'] =
+    e.ms === 'live' ? 'live' : e.ms === 'result' ? 'completed' : 'upcoming';
+
+  return {
+    id: `real:${e.id}`,
+    name: `${tA.name} vs ${tB.name}`,
+    venue: e.series ?? 'International Venue',
+    format: (e.matchType ?? 'MATCH').toUpperCase(),
+    status,
+    currentCycle: 1,
+    maxOvers: e.matchType === 't20' ? 20 : e.matchType === 'odi' ? 50 : 90,
+    lastSeq: 0,
+    teamA: {
+      id: `real-ta-${e.id}`,
+      name: tA.name,
+      shortName: shortA,
+      primaryColor: TEAM_COLORS[shortA] ?? '#FDE047',
+      secondaryColor: '#0A0A0A',
+      logoUrl: e.t1img ?? null,
+    },
+    teamB: {
+      id: `real-tb-${e.id}`,
+      name: tB.name,
+      shortName: shortB,
+      primaryColor: TEAM_COLORS[shortB] ?? '#60A5FA',
+      secondaryColor: '#0A0A0A',
+      logoUrl: e.t2img ?? null,
+    },
+    summaryScore: scoreParts.length > 0 ? scoreParts.join('  ·  ') : null,
+    resultText: e.status ?? null,
+    startedAt: e.dateTimeGMT ?? null,
+    completedAt: status === 'completed' ? e.dateTimeGMT ?? null : null,
+    isDemo: false,
+    sourceLabel: 'Live Scorecard',
+    updatedAtLabel: new Date().toISOString(),
+  };
 }
 
 export async function GET() {
   const apiKey = process.env.CRICKETDATA_API_KEY?.trim();
 
   // Fetch both official feeds in parallel:
-  // - ESPNcricinfo RSS (keyless, 60s cache) keeps truly live in-progress scores ultra fresh
-  // - CricketData.org API (20m cache protecting 100 hits/day free tier) unlocks real-player scorecards & squads
-  const [rssRes, apiMatches] = await Promise.all([
+  // - ESPNcricinfo RSS (keyless, 60s cache) gives ultra-fresh live scores + official external links
+  // - CricketData.org /v1/cricScore (30m cache, 1 hit for 207 matches!) unlocks full real-player scorecards
+  const [rssRes, cricEntries] = await Promise.all([
     fetch(RSS_FEED_URL, {
       next: { revalidate: 60 },
       headers: { 'User-Agent': 'KrikbuzzLive/1.0 (+RSS-reader)' },
@@ -277,15 +257,63 @@ export async function GET() {
     })
       .then(async (res) => (res.ok ? parseRssSafely(await res.text()) : { matches: [], pubDate: null }))
       .catch(() => ({ matches: [] as MatchListItem[], pubDate: null as string | null })),
-    apiKey ? fetchCricketDataMatches(apiKey) : Promise.resolve([] as MatchListItem[]),
+    apiKey ? getCricScoreIndex(apiKey) : Promise.resolve([] as CricScoreEntry[]),
   ]);
 
+  const promotedIds = new Set<string>();
+
+  // Cross-match RSS fixtures with cricScore so every matched fixture gets full real-player batting/bowling tables!
+  const enrichedRss: MatchListItem[] = rssRes.matches.map((m) => {
+    if (cricEntries.length === 0) return m;
+    const hit = findBestCricScoreMatch(cricEntries, {
+      teamA: m.teamA.name,
+      teamB: m.teamB.name,
+      summaryScore: m.summaryScore,
+    });
+    if (!hit) return m;
+    promotedIds.add(hit.id);
+
+    const isResult = hit.ms === 'result';
+    const mapped = mapCricScoreToMatchItem(hit);
+    return {
+      ...m,
+      id: `real:${hit.id}`,
+      venue: mapped.venue,
+      format: mapped.format || m.format,
+      status: isResult ? 'completed' : m.status,
+      resultText: hit.status ?? m.resultText,
+      summaryScore: mapped.summaryScore ?? m.summaryScore,
+      sourceLabel: 'Live Scorecard',
+      teamA: {
+        ...m.teamA,
+        logoUrl: mapped.teamA.logoUrl,
+      },
+      teamB: {
+        ...m.teamB,
+        logoUrl: mapped.teamB.logoUrl,
+      },
+    };
+  });
+
+  // Add non-duplicate matches from cricScore (prioritizing live, upcoming, and recent results)
+  const extraFromApi = cricEntries
+    .filter((e) => !promotedIds.has(e.id))
+    .map(mapCricScoreToMatchItem);
+
+  const liveExtras = extraFromApi.filter((m) => m.status === 'live').slice(0, 10);
+  const upcomingExtras = extraFromApi.filter((m) => m.status === 'upcoming').slice(0, 6);
+  const completedExtras = extraFromApi
+    .filter((m) => m.status === 'completed' && m.summaryScore)
+    .sort((a, b) => Date.parse(b.startedAt ?? '') - Date.parse(a.startedAt ?? ''))
+    .slice(0, 12);
+
   const combined = [
-    ...apiMatches.filter((m) => m.status === 'live'),
-    ...rssRes.matches.filter((m) => m.status === 'live'),
-    ...apiMatches.filter((m) => m.status === 'upcoming'),
-    ...rssRes.matches.filter((m) => m.status === 'upcoming'),
-    ...apiMatches.filter((m) => m.status === 'completed'),
+    ...enrichedRss.filter((m) => m.status === 'live'),
+    ...liveExtras,
+    ...enrichedRss.filter((m) => m.status === 'upcoming'),
+    ...upcomingExtras,
+    ...enrichedRss.filter((m) => m.status === 'completed'),
+    ...completedExtras,
   ];
 
   if (combined.length === 0) {
@@ -295,12 +323,7 @@ export async function GET() {
     );
   }
 
-  const primarySource =
-    apiMatches.length > 0 && rssRes.matches.length > 0
-      ? 'cricketdata_api'
-      : apiMatches.length > 0
-        ? 'cricketdata_api'
-        : 'espncricinfo_rss';
+  const primarySource = cricEntries.length > 0 ? 'cricketdata_api' : 'espncricinfo_rss';
 
   return NextResponse.json({
     matches: combined,

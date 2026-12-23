@@ -167,7 +167,7 @@ export const api = {
     }
   },
 
-  getRealSquad: async (cricApiId: string) => {
+  getRealSquad: async (matchOrApiId: string) => {
     type SquadRes = {
       squads: Array<{
         teamName: string;
@@ -175,17 +175,24 @@ export const api = {
         players: Array<{ id: string; name: string; role: string }>;
       }>;
     };
+    const isRss = matchOrApiId.startsWith('rss:');
+    const normalizedId =
+      isRss || matchOrApiId.startsWith('real:') ? matchOrApiId : `real:${matchOrApiId}`;
+    const rawApiId = normalizedId.startsWith('real:') ? normalizedId.slice(5) : null;
     const fetchVercel = async () => {
-      const res = await fetch(`/api/live-scores/${encodeURIComponent(`real:${cricApiId}`)}`, {
-        cache: 'no-store',
-      });
+      const res = await fetch(
+        `/api/live-scores/${encodeURIComponent(normalizedId)}?includeSquad=1`,
+        { cache: 'no-store' },
+      );
       if (!res.ok) return { squads: [] };
       const data = (await res.json()) as SquadRes;
       return { squads: data.squads ?? [] };
     };
-    if (!isBackendConfigured() && typeof window !== 'undefined') return fetchVercel();
+    if (isRss || (!isBackendConfigured() && typeof window !== 'undefined')) return fetchVercel();
     try {
-      return await apiFetch<SquadRes>(`/api/matches/real/${encodeURIComponent(cricApiId)}/squad`);
+      return await apiFetch<SquadRes>(
+        `/api/matches/real/${encodeURIComponent(rawApiId ?? matchOrApiId)}/squad`,
+      );
     } catch (err) {
       if (typeof window !== 'undefined' && err instanceof ApiError && err.status === 0) {
         return fetchVercel();
@@ -194,7 +201,7 @@ export const api = {
     }
   },
 
-  getRealScorecard: async (cricApiId: string) => {
+  getRealScorecard: async (matchOrApiId: string) => {
     type ScorecardRes = {
       scorecard: {
         id: string;
@@ -226,18 +233,22 @@ export const api = {
         }>;
       } | null;
     };
+    const isRss = matchOrApiId.startsWith('rss:');
+    const normalizedId =
+      isRss || matchOrApiId.startsWith('real:') ? matchOrApiId : `real:${matchOrApiId}`;
+    const rawApiId = normalizedId.startsWith('real:') ? normalizedId.slice(5) : null;
     const fetchVercel = async () => {
-      const res = await fetch(`/api/live-scores/${encodeURIComponent(`real:${cricApiId}`)}`, {
+      const res = await fetch(`/api/live-scores/${encodeURIComponent(normalizedId)}`, {
         cache: 'no-store',
       });
       if (!res.ok) return { scorecard: null };
       const data = (await res.json()) as ScorecardRes;
       return { scorecard: data.scorecard ?? null };
     };
-    if (!isBackendConfigured() && typeof window !== 'undefined') return fetchVercel();
+    if (isRss || (!isBackendConfigured() && typeof window !== 'undefined')) return fetchVercel();
     try {
       return await apiFetch<ScorecardRes>(
-        `/api/matches/real/${encodeURIComponent(cricApiId)}/scorecard`,
+        `/api/matches/real/${encodeURIComponent(rawApiId ?? matchOrApiId)}/scorecard`,
       );
     } catch (err) {
       if (typeof window !== 'undefined' && err instanceof ApiError && err.status === 0) {

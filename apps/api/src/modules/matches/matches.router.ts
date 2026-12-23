@@ -94,7 +94,7 @@ export function createMatchesRouter(deps: MatchRouterDeps): Router {
       const cricApiId = paramId(req.params.cricApiId);
       if (!deps.liveFeedService.isConfigured()) {
         res.status(503).json({
-          error: 'CRICKETDATA_API_KEY is not configured; cannot fetch live real-match squads.',
+          error: 'Official squad data is temporarily unavailable.',
           code: 'LIVE_FEED_UNCONFIGURED',
           squads: [],
         });
@@ -112,7 +112,7 @@ export function createMatchesRouter(deps: MatchRouterDeps): Router {
       const cricApiId = paramId(req.params.cricApiId);
       if (!deps.liveFeedService.isConfigured()) {
         res.status(503).json({
-          error: 'CRICKETDATA_API_KEY is not configured; add it to .env for full real scorecards.',
+          error: 'Official player scorecard is temporarily unavailable.',
           code: 'LIVE_FEED_UNCONFIGURED',
           scorecard: null,
         });

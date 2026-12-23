@@ -103,13 +103,13 @@ function InlineScorecardPanel({
 }) {
   const isRealApi = match.id.startsWith('real:');
   const isRealRss = match.id.startsWith('rss:');
-  const rawRealId = isRealApi ? match.id.slice(5) : null;
+  const canLoadCard = isRealApi || isRealRss;
 
   const realCardQuery = useQuery({
-    queryKey: ['real-scorecard', rawRealId],
-    queryFn: () => api.getRealScorecard(rawRealId!),
-    enabled: Boolean(rawRealId),
-    refetchInterval: 30_000,
+    queryKey: ['real-scorecard', match.id],
+    queryFn: () => api.getRealScorecard(match.id),
+    enabled: canLoadCard,
+    refetchInterval: 60_000,
   });
 
   const parsedSides = parseScoreSides(match.summaryScore);
@@ -159,8 +159,8 @@ function InlineScorecardPanel({
               Full Match Centre <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </Button>
-          {isRealApi && rawRealId ? (
-            <Button size="sm" variant="glass" onClick={() => onViewSquad(rawRealId)}>
+          {canLoadCard ? (
+            <Button size="sm" variant="glass" onClick={() => onViewSquad(match.id)}>
               <Users className="h-3.5 w-3.5" /> Full Squad
             </Button>
           ) : null}
@@ -174,14 +174,8 @@ function InlineScorecardPanel({
         </div>
       </div>
 
-      {/* Real CricketData API Full Batting / Bowling Tables */}
-      {isRealApi ? (
-        realCardQuery.isLoading ? (
-          <div className="mt-5 flex items-center gap-2 text-xs text-[#A3A3A3]">
-            <RefreshCw className="h-4 w-4 animate-spin text-[#FDE047]" />
-            Loading full player batting &amp; bowling scorecard…
-          </div>
-        ) : realCardQuery.data?.scorecard && realCardQuery.data.scorecard.innings.length > 0 ? (
+      {/* Full Batting / Bowling Tables (auto-resolved for real & RSS matches) */}
+      {canLoadCard && realCardQuery.data?.scorecard && realCardQuery.data.scorecard.innings.length > 0 ? (
           <div className="mt-5 space-y-5">
             {realCardQuery.data.scorecard.toss ? (
               <p className="text-xs text-[#A3A3A3]">{realCardQuery.data.scorecard.toss}</p>
@@ -293,14 +287,15 @@ function InlineScorecardPanel({
               );
             })()}
           </div>
-        ) : (
-          <p className="mt-5 text-xs text-[#A3A3A3]">
-            Detailed player scorecard is not published yet for this fixture.
-          </p>
-        )
       ) : (
-        /* Live Visual Scorecard Summary for ESPNcricinfo RSS matches */
+        /* Live Visual Scorecard Summary */
         <div className="mt-5 space-y-4">
+          {realCardQuery.isLoading ? (
+            <div className="flex items-center gap-2 text-xs text-[#A3A3A3]">
+              <RefreshCw className="h-4 w-4 animate-spin text-[#FDE047]" />
+              Loading full player batting &amp; bowling scorecard…
+            </div>
+          ) : null}
           {parsedSides.length > 0 ? (
             <div className="grid gap-4 md:grid-cols-2">
               {parsedSides.map((s) => {
@@ -356,12 +351,10 @@ function InlineScorecardPanel({
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-[11px] text-[#A3A3A3]">
             <span>
-              Individual batting &amp; bowling tables appear right inside this panel automatically when{' '}
-              <code className="rounded bg-black/40 px-1.5 py-0.5 text-[#FDE047]">CRICKETDATA_API_KEY</code>{' '}
-              is added to <code className="rounded bg-black/40 px-1.5 py-0.5">.env</code>.
+              Live verified score summary synced automatically — full player-by-player tables appear once published for this fixture.
             </span>
-            <Link href="/live" className="shrink-0 font-black uppercase text-[#FDE047] hover:underline">
-              Try Live Ball-by-Ball Demo →
+            <Link href={`/matches/${encodeURIComponent(match.id)}`} className="shrink-0 font-black uppercase text-[#FDE047] hover:underline">
+              Open Full Match Centre →
             </Link>
           </div>
         </div>
