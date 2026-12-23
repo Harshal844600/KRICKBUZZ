@@ -14,6 +14,11 @@ A production-grade, AI-powered real-time cricket match centre engineered with Ne
 ![Redis](https://img.shields.io/badge/Redis-Pub%2FSub-0A0A0A?style=for-the-badge&logo=redis&logoColor=EF4444)
 ![WebSockets](https://img.shields.io/badge/WebSocket-Replay--Safe-FDE047?style=for-the-badge&logoColor=0A0A0A)
 ![Groq](https://img.shields.io/badge/AI-Groq%20%7C%20Gemini%20%7C%20OpenRouter-0A0A0A?style=for-the-badge&logoColor=FDE047)
+[![Vercel Deployment](https://img.shields.io/badge/Live-Vercel-FDE047?style=for-the-badge&logo=vercel&logoColor=0A0A0A)](https://krickbuzz-i2min848c-harshalvidhate91-gmailcoms-projects.vercel.app/)
+
+**[Open Krikbuzz Live on Vercel →](https://krickbuzz-i2min848c-harshalvidhate91-gmailcoms-projects.vercel.app/)**
+
+<sub>*(Preview deployment URL — if prompted to sign in to Vercel, disable Deployment Protection in Vercel Project Settings or use your public production domain alias.)*</sub>
 
 </div>
 
@@ -42,7 +47,7 @@ A production-grade, AI-powered real-time cricket match centre engineered with Ne
 
 **KRIKBUZZ LIVE** combines a **Hyper-Saturated Fluid** design system (Cyber Yellow `#FDE047` & Deep Onyx `#0A0A0A`, `32px` glassmorphism, organic liquid hero transitions, night-match stadium floodlights, `IST` broadcast tickers) with serious real-time distributed systems engineering:
 
-- **Real Live Cricket Scores** via ESPNcricinfo's official public RSS syndication feed (zero API key required, 2-minute TTL cache) with automatic upgrade to **CricketData.org** full player batting/bowling scorecards & squads when `CRICKETDATA_API_KEY` is configured.
+- **Real Live Cricket Scores & Auto-Resolved Scorecards** via ESPNcricinfo's official public RSS syndication feed (zero API key required, 60s refresh) merged with **CricketData.org `/v1/cricScore`** (`207+` matches in a single 30-min cached hit) to automatically promote live/RSS fixtures into full real-player 2-innings batting/bowling scorecards and on-demand official squads inside the app.
 - **Always-On Demonstration Arena (`demo`)** backed by a centralized backend simulator generating deliveries every 3 seconds, persisting atomically to PostgreSQL, rotating innings and cycles infinitely with globally increasing sequence numbers, and broadcasting over WebSockets independently of connected browsers.
 - **Race-Free Replay-to-Live WebSocket Handoff** eliminating missed or duplicate events on reconnect.
 - **Database-Grounded AI** (Ask the Match, async non-blocking ball commentary, innings summaries, and chat safety moderation) with zero-hallucination numeric guards.
@@ -52,7 +57,8 @@ A production-grade, AI-powered real-time cricket match centre engineered with Ne
 ## Key Features
 
 ### Real-Time Match Centre & Cricket Feeds
-- **Inline Live Scorecard Dashboard** (`/` & `/matches`) with real live scores, innings comparison bars, `IST` update timestamps, upcoming schedule countdowns, **Remind Me** alerts, and automatic CricketData.org batting/bowling tables & official squad modals.
+- **Inline Live Scorecard Dashboard** (`/` & `/matches`) with real live scores, innings comparison bars, `IST` update timestamps, upcoming schedule countdowns, **Remind Me** alerts, and auto-resolved CricketData.org batting/bowling tables & on-demand official squad modals (zero developer API-key prompts in the UI).
+- **Dedicated Real-Time Match Centre** (`/matches/[id]`) supporting both `real:*` and `rss:*` matches with live chase equations, pressure badges, 10-wicket stump meters, score-change timeline, full innings batting/bowling tables, and official squads.
 - **Authoritative Cricket Scoring Engine** (`@krikbuzz/shared`) handling wides, no-balls, byes, leg byes, run-outs vs bowler-credited wickets, strike rotation on odd runs & end of over, maidens, partnerships, fall of wickets, CRR, RRR, and integer-derived overs strings.
 - **Live Matchday Ticker & Broadcast Overlays** with `Asia/Kolkata` live `IST` clock, tricolor floodlight hairline, `POWERPLAY` / `MIDDLE OVERS` / `DEATH OVERS` phase badges, outcome-derived Team Momentum bar, and non-blocking celebration banners on fresh live `4` / `6` / `W` / `No-Ball` WebSocket events.
 - **Orange Cap, Purple Cap & Partnership Spotlight** plus an **Over-by-Over Winning Bucket Timeline** showing which prediction bucket (`0-5`, `6-10`, `11+`) won each over.
@@ -76,7 +82,9 @@ A production-grade, AI-powered real-time cricket match centre engineered with Ne
 - **Verified Innings Summaries** automatically generated and persisted when an innings concludes.
 
 ### PWA & Operations
-- Web App Manifest, Service Worker static/scorecard caching with honest **offline stale-data banner** (never displays cached data as live).
+- Mobile-first **Web App Manifest** (with shortcuts), **Service Worker (`krikbuzz-live-v3`)** static/scorecard caching (`updateViaCache: 'none'`), safe-area bottom navigation & bottom-sheet modals/chat, snap carousels, iOS `16px` input zoom fix, install prompt, and honest **offline stale-data banner** (never displays cached data as live).
+- Remote-safe API/WebSocket resolution that blocks `localhost` / private-LAN calls from public cloud origins (prevents browser Local Network Access prompts).
+- Standalone preview banners on `/ask` and `/chat` when `NEXT_PUBLIC_API_URL` isn't attached yet, plus direct Supabase Auth fallback & resend-confirmation UX.
 - Protected **Admin Telemetry Console (`/admin`)** with server-side RBAC, simulator controls (`start`, `stop`, `restart`, `step`), active WS clients, DB counts, moderation stats, AI job metrics, and recent error ring buffer.
 
 ---
@@ -127,13 +135,14 @@ KRICKBUZZ/
 │   └── shared/                 # @krikbuzz/shared — Types, Zod schemas, pure Cricket Engine & unit tests
 ├── apps/
 │   ├── api/                    # @krikbuzz/api — Express REST API, WebSocket Hub, Simulator, AI & integration tests
-│   └── web/                    # @krikbuzz/web — Next.js 15 App Router frontend, PWA & Supabase SSR helpers
+│   ├── web/                    # @krikbuzz/web — Next.js 15 App Router frontend, serverless live-scores API, cricScore resolver, PWA & Supabase SSR helpers
 ├── infrastructure/
 │   ├── migrations/
 │   │   ├── 001_initial_schema.sql
 │   │   ├── 002_rls_policies.sql
 │   │   ├── 003_storage_buckets.sql
-│   │   └── 004_seed_demo.sql
+│   │   ├── 004_seed_demo.sql
+│   │   └── 005_fix_profiles_rls_recursion.sql
 │   └── deployment/             # Railway, Vercel & production deployment guide
 ├── tests/
 │   ├── e2e/                    # Playwright end-to-end tests
@@ -141,6 +150,7 @@ KRICKBUZZ/
 ├── docs/                       # ARCHITECTURE.md, API.md, SCALABILITY.md, SECURITY.md
 ├── .github/workflows/ci.yml    # GitHub Actions CI pipeline
 ├── docker-compose.yml          # Optional local Postgres 16 + Redis 7 stack
+├── vercel.json                 # Root Vercel monorepo build/output configuration
 └── .env.example
 ```
 
@@ -155,7 +165,7 @@ KRICKBUZZ/
 | **Database & Auth** | Supabase PostgreSQL (`pg.Pool`, parameterized SQL, explicit migrations, RLS, escalation-guard trigger), Supabase Auth, Supabase Storage *(with local non-prod `PGlite` + `scrypt`/`jose` JWT mode for zero-cloud testing)* |
 | **Redis** | Upstash Redis / managed Redis via `ioredis` (TCP Pub/Sub, Lua distributed locks & sliding-window rate limits) + `@upstash/redis` REST fallback |
 | **AI / LLM** | Provider abstraction for **Groq** (`openai/gpt-oss-20b`), **Google Gemini** (`gemini-2.0-flash`), and **OpenRouter** |
-| **Live Cricket Data** | **ESPNcricinfo public RSS** (`livescores.xml`, keyless) + **CricketData.org** (`/currentMatches`, `/match_squad`, `/match_scorecard`) |
+| **Live Cricket Data** | **ESPNcricinfo public RSS** (`livescores.xml`, keyless) + **CricketData.org** (`/v1/cricScore`, `/v1/match_scorecard`, `/v1/match_squad`) with automatic RSS→`cricScore` team & score matching |
 | **Testing & DevOps** | Vitest, Supertest, PGlite, Playwright, Node & k6 load tests, Dockerfile, GitHub Actions, Railway & Vercel configs |
 
 ---
@@ -181,6 +191,7 @@ Apply the SQL files in order via `npm run db:migrate` (with `DIRECT_URL` configu
 2. `infrastructure/migrations/002_rls_policies.sql`
 3. `infrastructure/migrations/003_storage_buckets.sql`
 4. `infrastructure/migrations/004_seed_demo.sql`
+5. `infrastructure/migrations/005_fix_profiles_rls_recursion.sql` *(adds non-recursive `SECURITY DEFINER` role helpers to fix `42P17` on `public.profiles`)*
 
 ### 4. Start API + Web Locally
 ```bash
@@ -228,6 +239,8 @@ docker compose up -d
 | `NEXT_PUBLIC_API_URL` | Web | Backend REST base URL (`http://localhost:4000`) |
 | `NEXT_PUBLIC_WS_URL` | Web | Backend WebSocket URL (`ws://localhost:4000/ws`) |
 | `CORS_ORIGINS` | **API Only** | Allowed frontend origins (comma-separated) |
+| `ALLOW_LOCAL_PGLITE` / `LOCAL_PGLITE_DATA_DIR` | **API Only (dev)** | Optional disk-persistent embedded PostgreSQL 16 for zero-cloud testing (blocked in production) |
+| `LOCAL_DEV_JWT_SECRET` | **API Only (dev)** | Persistent JWT signing secret so local dev logins survive API restarts |
 | `SIMULATOR_AUTO_START` | **API Only** | Auto-start `demo` simulator on API boot (`true`) |
 | `SIMULATOR_BALL_INTERVAL_MS` | **API Only** | Delivery interval in ms (default `3000`) |
 
@@ -261,6 +274,7 @@ All mandatory endpoints are preserved:
 - `POST /api/auth/signup` & `POST /api/auth/login` → `{ token, refreshToken, user }`
 - `GET /api/matches` → live & upcoming matches (real feed first, optional `SHOW_ONLY_REAL_MATCHES=true`)
 - `GET /api/matches/real/:cricApiId/squad` & `/scorecard` → CricketData.org live squads & batting/bowling tables
+- `GET /api/live-scores` & `GET /api/live-scores/[id]` *(Next.js server routes, `force-dynamic`)* → merged ESPNcricinfo RSS + CricketData `/v1/cricScore` feed with automatic `rss:*` → real player scorecard resolution (`?includeSquad=1` for on-demand squads)
 - `GET /api/matches/:id/balls?since=<seq>` → `{ balls: [...] }` strictly ascending
 - `WS /ws?matchId=<id>&since=<seq>` → race-free replay + live `ball`, `commentary`, `chat`, `scoreboard`, `leaderboard`, `innings_summary`, `system` events
 - `POST /api/matches/:id/predictions` → atomic over-lock prediction (`0-5` \| `6-10` \| `11+`)
@@ -294,9 +308,9 @@ API_URL=http://127.0.0.1:4000 WS_URL=ws://127.0.0.1:4000/ws CLIENTS=50 BALLS=5 n
 | `@krikbuzz/shared` unit tests (Vitest) | **10 / 10 passed** (scoring rules, extras, run-outs, maidens, strike rotation, chase, prediction buckets, simulator invariants) |
 | `@krikbuzz/api` integration & hardening tests (Vitest + Supertest + PGlite running repo SQL) | **21 / 21 passed** (8 integration + 13 hardening: health, auth/RBAC/role-escalation guard, HttpOnly cookies & CSRF guard, predictions/duplicate-`409`/lock-`409`, WS replay-to-live ordering, dual-instance lease mutex, Cycle 1→2 rollover with monotonic `seq`, commentary recovery sweep, `429` cooldown gating, Ask AI hallucination & prompt-injection guards, moderation `422` + `5/10s` RL `429`, RSS `fast-xml-parser` XXE/URL allowlist, Prometheus `/metrics`) |
 | 50-client concurrent WS load test (`tests/load/ws-load-test.mjs`, local loopback) | **50 / 50 connected (100%)**, **200 / 200 ball events**, **0 duplicates**, **0 sequence gaps**, **replay verified**, **P50: 7 ms · P95: 9 ms · P99: 9 ms**, client heap delta **3.17 MB** |
-| `@krikbuzz/web` strict TypeScript, ESLint & Next.js build | **0 errors, 0 warnings** (`16 / 16` static routes + dynamic `/matches/[id]` + Middleware `96.5 kB`) |
+| `@krikbuzz/web` strict TypeScript, ESLint 9 CLI & Next.js build | **0 errors, 0 warnings** (`16` static routes + dynamic `/matches/[id]`, `/api/live-scores`, `/api/live-scores/[id]`, Middleware `96.5 kB`) |
 | Live Groq verification (`openai/gpt-oss-20b`) | Verified live `generated / groq` ball commentary & grounded Ask the Match responses |
-| Live ESPNcricinfo RSS verification | Verified real live matches & score updates (`source: espncricinfo_rss`) |
+| Live merged cricket feed verification (`ESPNcricinfo RSS` + `CricketData /v1/cricScore`) | Verified live locally (**22 matches**, `source: cricketdata_api`), including auto-resolving `rss:1539526` → `326c2a50-1e06-4aa2-9f59-aff7271fb9c4` (*New Zealand Women vs Bangladesh Women* 3rd ODI full 2-innings real-player scorecard) with zero API-key UI prompts |
 
 ---
 
@@ -319,7 +333,7 @@ See [docs/SECURITY.md](docs/SECURITY.md) for details.
 ## Deployment
 
 Recommended persistent production topology (never deploy WebSockets as ordinary serverless functions):
-- **Frontend**: Vercel (`infrastructure/deployment/vercel.json`)
+- **Frontend (Live Vercel Deployment)**: [https://krickbuzz-i2min848c-harshalvidhate91-gmailcoms-projects.vercel.app/](https://krickbuzz-i2min848c-harshalvidhate91-gmailcoms-projects.vercel.app/) *(configured via root `vercel.json` + `apps/web/vercel.json`; disable Vercel Deployment Protection or bind your custom/production domain for unauthenticated public access)*
 - **Backend API + WebSocket Hub**: Railway / Render / Fly.io (`apps/api/Dockerfile`, `infrastructure/deployment/railway.toml`)
 - **Database, Auth & Storage**: Supabase PostgreSQL
 - **Redis**: Upstash Redis (`REDIS_URL=rediss://...`)
@@ -333,10 +347,10 @@ Follow [infrastructure/deployment/DEPLOYMENT.md](infrastructure/deployment/DEPLO
 | Component | Status |
 | --- | --- |
 | Full monorepo, UI/UX, mobile PWA, cricket engine, SQL migrations, non-recursive RLS (`002` + `005`), API, WS hub, simulator, arcade & quiz | Implemented, tested (`31/31` Vitest + 50-client WS load test) & running locally |
-| Vercel Frontend Deployment (`vercel.json` + `apps/web/vercel.json`) | Live on `main` with serverless `/api/live-scores` & `/api/live-scores/[id]`, `sw.js v3`, and remote `localhost`/LAN blocking |
+| Vercel Frontend Deployment ([Live Link](https://krickbuzz-i2min848c-harshalvidhate91-gmailcoms-projects.vercel.app/)) | Deployed from `main` (`vercel.json` + `apps/web/vercel.json`, `sw.js v3`, remote `localhost`/LAN blocking). *Note: unauthenticated HTTP probes to this preview URL currently return Vercel SSO login (`Login – Vercel`); disable Deployment Protection or share your public production alias for open public access.* |
 | `@supabase/ssr` client/server/middleware (`apps/web`) + direct Auth fallback | Configured with project URL & publishable key; resend-confirmation UX live |
 | Live Groq AI (`openai/gpt-oss-20b`) | Configured in gitignored `.env` & verified live (with HTTP `429` cooldown gating) |
-| Real live cricket scores (ESPNcricinfo RSS + CricketData.org merged feed) | Active & verified live locally including real-player 2-innings scorecards (`CRICKETDATA_API_KEY` set locally; add to Vercel env vars for cloud) |
+| Real live cricket scores & auto-resolved scorecards (ESPNcricinfo RSS + CricketData.org `/v1/cricScore`) | Active & verified live locally (`22` matches, `rss:1539526` auto-resolves to full 2-innings real-player scorecard with zero API-key UI prompts). Add server-only `CRICKETDATA_API_KEY` to Vercel Env Vars to unlock full player scorecards in the cloud. |
 | Remote Supabase `profiles` RLS patch (`005_fix_profiles_rls_recursion.sql`) | Ready in repo — run once in Supabase SQL Editor to resolve `42P17` recursion |
 | Remote Express/WS Backend + Upstash Redis (`DATABASE_URL`, `REDIS_URL`) | Deployment configs ready (`apps/api/Dockerfile`, `railway.toml`); not yet deployed publicly |
 | Playwright E2E suite (`tests/e2e/krikbuzz.spec.ts`) | Updated with mobile overflow & `/api/live-scores` checks — Chromium not installed in this environment |
