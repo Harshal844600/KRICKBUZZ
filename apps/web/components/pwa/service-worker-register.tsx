@@ -14,9 +14,12 @@ export function ServiceWorkerRegister() {
     window.addEventListener('offline', goOffline);
 
     if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
-      navigator.serviceWorker.register('/sw.js').catch(() => {
-        // Non-fatal registration failure
-      });
+      navigator.serviceWorker
+        .register('/sw.js', { updateViaCache: 'none' })
+        .then((reg) => reg.update())
+        .catch(() => {
+          // Non-fatal registration failure
+        });
     }
 
     return () => {

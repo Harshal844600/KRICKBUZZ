@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Flame,
   Gamepad2,
+  Loader2,
   MapPin,
   MessageSquare,
   Radio,
@@ -23,7 +24,6 @@ import { computeRealMatchInsight } from '@/lib/real-match-utils';
 import { formatIST } from '@/lib/india-cricket';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
 type DetailTab = 'overview' | 'scorecard' | 'squads' | 'timeline';
@@ -145,9 +145,21 @@ export function RealMatchCentre({ matchId }: { matchId: string }) {
 
   if (matchesQuery.isLoading) {
     return (
-      <div className="mx-auto max-w-5xl space-y-5 px-4 pb-28 pt-28 md:px-6 md:pt-36">
-        <Skeleton className="h-64 w-full rounded-[32px]" />
-        <Skeleton className="h-72 w-full rounded-[32px]" />
+      <div className="mx-auto flex min-h-[70dvh] max-w-3xl items-center justify-center px-4 pb-28 pt-28 md:px-6 md:pt-36">
+        <div className="w-full rounded-[32px] border border-[#FDE047]/35 bg-[#141414] p-8 text-center shadow-glass">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#FDE047] text-[#0A0A0A]">
+            <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+          </span>
+          <p className="mt-4 text-[11px] font-black uppercase tracking-[0.18em] text-[#FDE047]">
+            Real-Time Match Centre
+          </p>
+          <h1 className="mt-1.5 text-2xl font-black uppercase tracking-tight text-white">
+            Loading live match details…
+          </h1>
+          <p className="mt-2 text-xs text-[#A3A3A3]">
+            Fetching the latest score, equation, and scorecard from our live cricket feed.
+          </p>
+        </div>
       </div>
     );
   }

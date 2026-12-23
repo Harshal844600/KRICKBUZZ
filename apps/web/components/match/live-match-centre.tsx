@@ -61,7 +61,7 @@ export function LiveMatchCentre({ matchId }: { matchId: string }) {
     }
     const timer = window.setTimeout(() => {
       setFallbackMode(true);
-    }, 3500);
+    }, 1500);
     return () => window.clearTimeout(timer);
   }, [bucket?.scoreboard, bucket?.connectionState]);
 

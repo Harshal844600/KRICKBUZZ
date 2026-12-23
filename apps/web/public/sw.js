@@ -1,16 +1,5 @@
-const CACHE_NAME = 'krikbuzz-live-v2';
-const STATIC_ASSETS = [
-  '/',
-  '/matches',
-  '/live',
-  '/chat',
-  '/play',
-  '/predictions',
-  '/leaderboard',
-  '/ask',
-  '/auth/login',
-  '/auth/signup',
-];
+const CACHE_NAME = 'krikbuzz-live-v3';
+const STATIC_ASSETS = ['/icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
