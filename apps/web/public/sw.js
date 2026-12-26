@@ -1,4 +1,4 @@
-const CACHE_NAME = 'krikbuzz-live-v3';
+const CACHE_NAME = 'krikbuzz-live-v4';
 const STATIC_ASSETS = ['/icon.svg'];
 
 self.addEventListener('install', (event) => {

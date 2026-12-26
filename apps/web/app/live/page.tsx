@@ -1,5 +1,16 @@
 import { LiveMatchCentre } from '@/components/match/live-match-centre';
+import { loadLiveMatchesForSsr } from '@/lib/live-matches-loader';
 
-export default function LiveArenaPage() {
-  return <LiveMatchCentre matchId="demo" />;
+export const dynamic = 'force-dynamic';
+
+export default async function LiveArenaPage() {
+  const initial = await loadLiveMatchesForSsr();
+  return (
+    <LiveMatchCentre
+      matchId="demo"
+      initialMatches={initial.matches}
+      initialSource={initial.source}
+      initialUpdatedAt={initial.updatedAt}
+    />
+  );
 }

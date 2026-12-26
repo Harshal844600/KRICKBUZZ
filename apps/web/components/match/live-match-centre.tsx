@@ -1,16 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
-import { Radio, ClipboardList, Target, Trophy, BarChart3, Sparkles, MessageSquare, Crosshair, X, Loader2, Gamepad2 } from 'lucide-react';
+import { Radio, ClipboardList, Target, Trophy, BarChart3, Sparkles, MessageSquare, Crosshair, X, Gamepad2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useMatchSocket } from '@/hooks/useMatchSocket';
 import { useLiveMatchStore } from '@/stores/live-match-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { api } from '@/lib/api';
 import { Scoreboard } from './scoreboard';
-import { RealMatchCentre } from './real-match-centre';
 import { T20ScoresHub } from './t20-scores-hub';
 import { CommentaryFeed } from './commentary-feed';
 import { ScorecardView } from './scorecard-view';
@@ -25,8 +22,7 @@ import { PredictionPanel } from '@/components/predictions/prediction-panel';
 import { LeaderboardView } from '@/components/leaderboard/leaderboard-view';
 import { FanChat } from '@/components/chat/fan-chat';
 import { AskTheMatch } from '@/components/ask/ask-the-match';
-import { Button } from '@/components/ui/button';
-import { cn, isBackendConfigured } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 type TabKey = 'commentary' | 'pitch' | 'scorecard' | 'predictions' | 'analytics' | 'leaderboard' | 'ask';
 
@@ -40,87 +36,130 @@ const TABS: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ clas
   { key: 'ask', label: 'Ask AI', icon: Sparkles },
 ];
 
-export function LiveMatchCentre({ matchId }: { matchId: string }) {
+export function LiveMatchCentre({
+  matchId,
+  initialMatches,
+  initialSource,
+  initialUpdatedAt,
+}: {
+  matchId: string;
+  initialMatches?: import('@krikbuzz/shared').MatchListItem[];
+  initialSource?: 'cricketdata_api' | 'espncricinfo_rss' | 'none';
+  initialUpdatedAt?: string | null;
+}) {
   useMatchSocket(matchId);
   const bucket = useLiveMatchStore((s) => s.matches[matchId]);
   const user = useAuthStore((s) => s.user);
   const [tab, setTab] = useState<TabKey>('commentary');
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
-  const [fallbackMode, setFallbackMode] = useState<boolean>(false);
 
-  // If the WebSocket API isn't configured (e.g. Vercel standalone) or hasn't hydrated in 3.5s,
-  // seamlessly switch /live to real live cricket scores & Match Centre — never show a black skeleton!
-  useEffect(() => {
-    if (bucket?.scoreboard) {
-      setFallbackMode(false);
-      return;
-    }
-    if (!isBackendConfigured() || bucket?.connectionState === 'offline') {
-      setFallbackMode(true);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setFallbackMode(true);
-    }, 1500);
-    return () => window.clearTimeout(timer);
-  }, [bucket?.scoreboard, bucket?.connectionState]);
-
-  const realMatchesQuery = useQuery({
-    queryKey: ['matches'],
-    queryFn: () => api.listMatches(),
-    enabled: !bucket?.scoreboard && fallbackMode,
-    refetchInterval: 60_000,
-  });
-
+  // Immediately show real live cricket content on byte 1 (SSR!) whenever WebSocket scoreboard isn't hydrated yet —
+  // never render a black screen or lonely dark spinner box.
   if (!bucket?.scoreboard) {
-    if (fallbackMode) {
-      const realMatches = (realMatchesQuery.data?.matches ?? []).filter(
-        (m) => m.id.startsWith('real:') || m.id.startsWith('rss:'),
-      );
-      const topReal =
-        realMatches.find((m) => m.status === 'live') ??
-        realMatches.find((m) => m.id.startsWith('real:')) ??
-        realMatches[0];
-
-      if (topReal) {
-        return <RealMatchCentre matchId={topReal.id} />;
-      }
-
-      if (!realMatchesQuery.isLoading) {
-        return (
-          <div className="mx-auto max-w-6xl space-y-6 px-4 pb-28 pt-28 md:px-6 md:pt-36">
-            <T20ScoresHub heading="LIVE RIGHT NOW." showSetupBanner />
-          </div>
-        );
-      }
-    }
-
     return (
-      <div className="mx-auto flex min-h-[70dvh] max-w-3xl items-center justify-center px-4 pb-28 pt-28 md:px-6 md:pt-36">
-        <div className="w-full rounded-[32px] border border-[#FDE047]/35 bg-[#141414] p-8 text-center shadow-glass">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#FDE047] text-[#0A0A0A]">
-            <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
-          </span>
-          <p className="mt-4 text-[11px] font-black uppercase tracking-[0.18em] text-[#FDE047]">
-            Live Arena
-          </p>
-          <h1 className="mt-1.5 text-2xl font-black uppercase tracking-tight text-white">
-            Loading live cricket scores…
-          </h1>
-          <p className="mt-2 text-xs text-[#A3A3A3]">
-            Syncing real-time scores from our live feed and WebSocket arena.
-          </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Button asChild size="sm">
-              <Link href="/matches">All Live Matches</Link>
-            </Button>
-            <Button asChild size="sm" variant="glass">
-              <Link href="/play">
-                <Gamepad2 className="h-3.5 w-3.5" /> Play Super Over
+      <div className="mx-auto max-w-7xl space-y-6 px-4 pb-28 pt-28 md:px-6 md:pt-36">
+        {/* High-contrast Cyber Yellow Live Arena Hero (always visible immediately, even before JS/WS/APIs finish) */}
+        <section
+          aria-label="Live Cricket Arena"
+          className="relative overflow-hidden rounded-[32px] bg-[#FDE047] p-6 text-[#0A0A0A] shadow-cyber sm:p-8 md:p-10"
+        >
+          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/30 blur-2xl" />
+          <div className="relative flex flex-wrap items-end justify-between gap-5">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0A0A0A] px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-[#FDE047]">
+                <Radio className="h-3 w-3 animate-pulse" />
+                Live Matchday Arena
+              </span>
+              <h1 className="mt-3 text-4xl font-black uppercase leading-[0.95] tracking-tight sm:text-5xl md:text-6xl">
+                LIVE CRICKET.
+                <br />
+                RIGHT NOW.
+              </h1>
+              <p className="mt-3 text-sm font-semibold text-[#0A0A0A]/80 sm:text-base">
+                Real-time scores, verified batting &amp; bowling scorecards, moderated fan chat, and grounded Ask AI.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5">
+              <Link
+                href="/chat"
+                className="inline-flex items-center gap-2 rounded-full bg-[#0A0A0A] px-5 py-3 text-xs font-black uppercase tracking-wider text-[#FDE047] transition hover:bg-[#1F1F1F]"
+              >
+                <MessageSquare className="h-4 w-4" />
+                Fan Chat
               </Link>
-            </Button>
+              <Link
+                href="/play"
+                className="inline-flex items-center gap-2 rounded-full border-2 border-[#0A0A0A] bg-transparent px-5 py-3 text-xs font-black uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A]/10"
+              >
+                <Gamepad2 className="h-4 w-4" />
+                Play Super Over
+              </Link>
+              <Link
+                href="/ask"
+                className="inline-flex items-center gap-2 rounded-full border-2 border-[#0A0A0A] bg-transparent px-5 py-3 text-xs font-black uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A]/10"
+              >
+                <Sparkles className="h-4 w-4" />
+                Ask AI
+              </Link>
+            </div>
           </div>
-        </div>
+        </section>
+
+        {/* Live Match Cards & Embedded Inline Scorecard (hydrated immediately from SSR!) */}
+        <T20ScoresHub
+          compact={false}
+          heading="LIVE SCORES & SCORECARDS."
+          showSetupBanner
+          initialMatches={initialMatches}
+          initialSource={initialSource}
+          initialUpdatedAt={initialUpdatedAt}
+        />
+
+        {/* Always-Visible Interactive Fan Zone Strip */}
+        <section className="grid gap-4 md:grid-cols-3">
+          <Link
+            href="/chat"
+            className="group rounded-[28px] border border-[#FDE047]/35 bg-[#171717] p-6 transition hover:border-[#FDE047] hover:bg-[#1F1F1F]"
+          >
+            <MessageSquare className="h-6 w-6 text-[#FDE047]" />
+            <h2 className="mt-3 text-lg font-black uppercase text-white">Live Fan Chat</h2>
+            <p className="mt-1 text-xs text-[#A3A3A3]">
+              Real-time stadium banter across phones and desktop powered by Supabase Realtime.
+            </p>
+            <span className="mt-4 inline-block text-[11px] font-black uppercase tracking-wider text-[#FDE047]">
+              Join the Stand →
+            </span>
+          </Link>
+
+          <Link
+            href="/ask"
+            className="group rounded-[28px] border border-[#22C55E]/35 bg-[#171717] p-6 transition hover:border-[#22C55E] hover:bg-[#1F1F1F]"
+          >
+            <Sparkles className="h-6 w-6 text-[#22C55E]" />
+            <h2 className="mt-3 text-lg font-black uppercase text-white">Ask the Match AI</h2>
+            <p className="mt-1 text-xs text-[#A3A3A3]">
+              Ask about live scores, results, and fixtures — strictly grounded in verified match feeds.
+            </p>
+            <span className="mt-4 inline-block text-[11px] font-black uppercase tracking-wider text-[#86EFAC]">
+              Ask Now →
+            </span>
+          </Link>
+
+          <Link
+            href="/play"
+            className="group rounded-[28px] border border-[#60A5FA]/35 bg-[#171717] p-6 transition hover:border-[#60A5FA] hover:bg-[#1F1F1F]"
+          >
+            <Gamepad2 className="h-6 w-6 text-[#60A5FA]" />
+            <h2 className="mt-3 text-lg font-black uppercase text-white">Super Over Arcade</h2>
+            <p className="mt-1 text-xs text-[#A3A3A3]">
+              Real ball-physics batting mini-game plus Cricket IQ trivia right in your browser.
+            </p>
+            <span className="mt-4 inline-block text-[11px] font-black uppercase tracking-wider text-[#93C5FD]">
+              Play Now →
+            </span>
+          </Link>
+        </section>
       </div>
     );
   }

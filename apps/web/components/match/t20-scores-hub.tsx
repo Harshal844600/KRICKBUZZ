@@ -571,10 +571,16 @@ export function T20ScoresHub({
   compact = false,
   heading = 'LIVE SCORES & SCORECARD.',
   showSetupBanner = true,
+  initialMatches,
+  initialSource,
+  initialUpdatedAt,
 }: {
   compact?: boolean;
   heading?: string;
   showSetupBanner?: boolean;
+  initialMatches?: MatchListItem[];
+  initialSource?: 'cricketdata_api' | 'espncricinfo_rss' | 'none';
+  initialUpdatedAt?: string | null;
 }) {
   const pushToast = useToastStore((s) => s.push);
   const [filter, setFilter] = useState<FilterKey>('all');
@@ -608,7 +614,19 @@ export function T20ScoresHub({
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['matches'],
     queryFn: () => api.listMatches(),
-    refetchInterval: 30_000,
+    refetchInterval: 60_000,
+    ...(initialMatches && initialMatches.length > 0
+      ? {
+          initialData: {
+            matches: initialMatches,
+            realFeedConfigured: true,
+            realFeedSource: initialSource ?? 'espncricinfo_rss',
+            realFeedUpdatedAt: initialUpdatedAt ?? null,
+            showOnlyReal: true,
+            source: initialSource ?? 'espncricinfo_rss',
+          },
+        }
+      : {}),
   });
 
   const squadQuery = useQuery({
