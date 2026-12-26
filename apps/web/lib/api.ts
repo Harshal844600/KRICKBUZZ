@@ -317,17 +317,70 @@ export const api = {
       limit: number;
     }>(`/api/matches/${encodeURIComponent(matchId)}/leaderboard?page=${page}&limit=${limit}`),
 
-  // Chat
-  getChat: (matchId: string) =>
-    apiFetch<{ messages: ChatMessageItem[] }>(
-      `/api/matches/${encodeURIComponent(matchId)}/chat`,
-    ),
+  // Chat (automatically falls back to same-origin /api/chat + Supabase Realtime when Express API isn't attached)
+  getChat: async (matchId: string): Promise<{ messages: ChatMessageItem[] }> => {
+    const fetchCloudChat = async () => {
+      const res = await fetch(`/api/chat?matchId=${encodeURIComponent(matchId)}`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) return { messages: [] };
+      const data = (await res.json()) as { messages?: ChatMessageItem[] };
+      return { messages: data.messages ?? [] };
+    };
+    if (typeof window !== 'undefined' && !isBackendConfigured()) {
+      return fetchCloudChat();
+    }
+    try {
+      return await apiFetch<{ messages: ChatMessageItem[] }>(
+        `/api/matches/${encodeURIComponent(matchId)}/chat`,
+      );
+    } catch (err) {
+      if (typeof window !== 'undefined' && err instanceof ApiError && err.status === 0) {
+        return fetchCloudChat();
+      }
+      throw err;
+    }
+  },
 
-  sendChat: (matchId: string, token: string, text: string) =>
-    apiFetch<{ message: ChatMessageItem }>(
-      `/api/matches/${encodeURIComponent(matchId)}/chat`,
-      { method: 'POST', token, body: JSON.stringify({ text }) },
-    ),
+  sendChat: async (
+    matchId: string,
+    token: string,
+    text: string,
+  ): Promise<{ message: ChatMessageItem; persisted?: boolean }> => {
+    const sendCloudChat = async () => {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ matchId, text }),
+      });
+      const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) {
+        throw new ApiError(
+          res.status,
+          typeof json.error === 'string' ? json.error : 'Could not send message.',
+          typeof json.code === 'string' ? json.code : undefined,
+        );
+      }
+      return json as { message: ChatMessageItem; persisted?: boolean };
+    };
+    if (typeof window !== 'undefined' && !isBackendConfigured()) {
+      return sendCloudChat();
+    }
+    try {
+      return await apiFetch<{ message: ChatMessageItem }>(
+        `/api/matches/${encodeURIComponent(matchId)}/chat`,
+        { method: 'POST', token, body: JSON.stringify({ text }) },
+      );
+    } catch (err) {
+      if (typeof window !== 'undefined' && err instanceof ApiError && err.status === 0) {
+        return sendCloudChat();
+      }
+      throw err;
+    }
+  },
 
   // Ask AI
   askMatch: (matchId: string, question: string) =>

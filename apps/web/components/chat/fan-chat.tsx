@@ -2,16 +2,17 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Send, ShieldAlert, MessageSquare } from 'lucide-react';
+import { Send, ShieldAlert, MessageSquare, Radio } from 'lucide-react';
 import type { ChatMessageItem } from '@krikbuzz/shared';
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import { api, ApiError } from '@/lib/api';
+import { supabaseClient } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLiveMatchStore } from '@/stores/live-match-store';
 import { useToastStore } from '@/stores/toast-store';
-import { isBackendConfigured } from '@/lib/utils';
+import { isBackendConfigured, formatRelativeTime } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { formatRelativeTime } from '@/lib/utils';
 import { STADIUM_CHANT_CHIPS } from '@/lib/india-cricket';
 
 export function FanChat({
@@ -24,17 +25,67 @@ export function FanChat({
   const user = useAuthStore((s) => s.user);
   const token = useAuthStore((s) => s.token);
   const addChatMessage = useLiveMatchStore((s) => s.addChatMessage);
+  const setChatHistory = useLiveMatchStore((s) => s.setChatHistory);
   const pushToast = useToastStore((s) => s.push);
 
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
-  const [standaloneMode, setStandaloneMode] = useState(false);
+  const [cloudRealtimeMode, setCloudRealtimeMode] = useState(false);
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const channelRef = useRef<RealtimeChannel | null>(null);
 
+  // Cloud / mobile fallback: hydrate history from /api/chat and subscribe to Supabase Realtime Broadcast
   useEffect(() => {
-    setStandaloneMode(!isBackendConfigured());
-  }, []);
+    if (isBackendConfigured()) {
+      setCloudRealtimeMode(false);
+      return;
+    }
+
+    setCloudRealtimeMode(true);
+    let active = true;
+
+    void api
+      .getChat(matchId)
+      .then(({ messages: history }) => {
+        if (active && history.length > 0) {
+          setChatHistory(matchId, history);
+        }
+      })
+      .catch(() => {});
+
+    if (!supabaseClient) {
+      return () => {
+        active = false;
+      };
+    }
+
+    const channel = supabaseClient.channel(`krikbuzz-chat:${matchId}`, {
+      config: { broadcast: { self: false } },
+    });
+    channelRef.current = channel;
+
+    channel
+      .on('broadcast', { event: 'chat_message' }, (payload) => {
+        const incoming = payload?.payload as ChatMessageItem | undefined;
+        if (incoming && typeof incoming.id === 'string' && typeof incoming.text === 'string') {
+          addChatMessage(matchId, incoming);
+        }
+      })
+      .subscribe((status) => {
+        if (active) {
+          setRealtimeConnected(status === 'SUBSCRIBED');
+        }
+      });
+
+    return () => {
+      active = false;
+      setRealtimeConnected(false);
+      channelRef.current = null;
+      void supabaseClient?.removeChannel(channel);
+    };
+  }, [matchId, addChatMessage, setChatHistory]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -50,12 +101,26 @@ export function FanChat({
     try {
       const { message } = await api.sendChat(matchId, token, raw.trim());
       addChatMessage(matchId, message);
+      if (cloudRealtimeMode && channelRef.current) {
+        void channelRef.current.send({
+          type: 'broadcast',
+          event: 'chat_message',
+          payload: message,
+        });
+      }
       setText('');
     } catch (err) {
       if (err instanceof ApiError) {
         setInlineError(err.message);
         pushToast({
-          title: err.status === 422 ? 'Blocked by AI Moderation' : err.status === 429 ? 'Slow down!' : 'Chat error',
+          title:
+            err.status === 422
+              ? 'Blocked by AI Moderation'
+              : err.status === 429
+                ? 'Slow down!'
+                : err.status === 401
+                  ? 'Please sign in again'
+                  : 'Chat error',
           description: err.message,
           variant: err.status === 429 ? 'warning' : 'error',
         });
@@ -84,9 +149,17 @@ export function FanChat({
             Fan Arena Chat
           </h3>
         </div>
-        <span className="rounded-full bg-[#22C55E]/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#86EFAC]">
-          AI Moderated
-        </span>
+        <div className="flex items-center gap-2">
+          {cloudRealtimeMode ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#22C55E]/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#86EFAC]">
+              <Radio className={`h-2.5 w-2.5 ${realtimeConnected ? 'animate-pulse' : ''}`} />
+              {realtimeConnected ? 'Cloud Live' : 'Connecting…'}
+            </span>
+          ) : null}
+          <span className="rounded-full bg-[#22C55E]/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#86EFAC]">
+            AI Moderated
+          </span>
+        </div>
       </div>
 
       <div
@@ -129,11 +202,6 @@ export function FanChat({
       </div>
 
       <div className="border-t border-white/10 p-4">
-        {standaloneMode ? (
-          <div className="mb-2 rounded-2xl border border-[#FDE047]/35 bg-[#FDE047]/10 px-3 py-2 text-[11px] font-semibold text-[#FEF08A]">
-            Preview mode: live chat broadcasting activates once the Express + WebSocket API (<code className="text-white">NEXT_PUBLIC_API_URL</code>) is deployed.
-          </div>
-        ) : null}
         {inlineError ? (
           <div
             role="alert"

@@ -67,6 +67,7 @@ interface LiveMatchStore {
   addBall: (matchId: string, ball: BallEvent) => void;
   upsertCommentary: (matchId: string, item: CommentaryItem) => void;
   addChatMessage: (matchId: string, msg: ChatMessageItem) => void;
+  setChatHistory: (matchId: string, messages: ChatMessageItem[]) => void;
   setLeaderboard: (matchId: string, entries: LeaderboardEntry[]) => void;
   addSummary: (matchId: string, summary: InningsSummaryData) => void;
   setSystemNotice: (matchId: string, message: string) => void;
@@ -200,6 +201,30 @@ export const useLiveMatchStore = create<LiveMatchStore>((set) => ({
             ...prev,
             chat: [...prev.chat, msg].slice(-120),
             seenChatIds: { ...prev.seenChatIds, [msg.id]: true as const },
+          },
+        },
+      };
+    }),
+
+  setChatHistory: (matchId, messages) =>
+    set((s) => {
+      const prev = s.matches[matchId] ?? emptyBucket();
+      const seenChatIds = { ...prev.seenChatIds };
+      const merged = [...prev.chat];
+      for (const m of messages) {
+        if (!seenChatIds[m.id]) {
+          seenChatIds[m.id] = true;
+          merged.push(m);
+        }
+      }
+      merged.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+      return {
+        matches: {
+          ...s.matches,
+          [matchId]: {
+            ...prev,
+            chat: merged.slice(-120),
+            seenChatIds,
           },
         },
       };

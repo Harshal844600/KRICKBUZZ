@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MessageSquare, Radio, ShieldCheck, ArrowRight, Users } from 'lucide-react';
 import { useMatchSocket } from '@/hooks/useMatchSocket';
 import { useLiveMatchStore } from '@/stores/live-match-store';
+import { isBackendConfigured } from '@/lib/utils';
 import { FanChat } from '@/components/chat/fan-chat';
 import { ConnectionBadge } from '@/components/match/connection-badge';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +17,12 @@ const ROOMS = [
 
 export default function LiveChatPage() {
   const [matchId, setMatchId] = useState<string>('demo');
+  const [cloudMode, setCloudMode] = useState(false);
+
+  useEffect(() => {
+    setCloudMode(!isBackendConfigured());
+  }, []);
+
   useMatchSocket(matchId);
   const bucket = useLiveMatchStore((s) => s.matches[matchId]);
   const activeInn =
@@ -40,7 +47,12 @@ export default function LiveChatPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {bucket ? (
+          {cloudMode ? (
+            <Badge variant="success">
+              <Radio className="h-3 w-3 animate-pulse" />
+              Supabase Realtime
+            </Badge>
+          ) : bucket ? (
             <ConnectionBadge state={bucket.connectionState} lastSeq={bucket.scoreboard?.lastSeq} />
           ) : null}
           <Button asChild size="sm" variant="outline">
