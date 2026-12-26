@@ -5,6 +5,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Camera,
   Flame,
+  Pause,
+  Play,
   Sparkles,
   Sun,
   CloudRain,
@@ -212,14 +214,18 @@ export function InteractiveStadiumArena() {
   const [env, setEnv] = useState<EnvMode>('cyber');
   const [cam, setCam] = useState<CamMode>('broadcast');
   const [soundOn, setSoundOn] = useState(false);
+  const [autoPlay, setAutoPlay] = useState(true);
+  const [isHovering, setIsHovering] = useState(false);
+  const [autoTilt, setAutoTilt] = useState({ x: 0, y: 0 });
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [activeShot, setActiveShot] = useState<ShotArc | null>(null);
   const [bursts, setBursts] = useState<BurstParticle[]>([]);
   const [lightShowActive, setLightShowActive] = useState(false);
   const [crowdWaveTick, setCrowdWaveTick] = useState(0);
   const [stats, setStats] = useState({ runs: 0, shots: 0, noiseDb: 96 });
-  const [bannerText, setBannerText] = useState('TAP ANY STAND TO LAUNCH A SHOT');
+  const [bannerText, setBannerText] = useState('AUTO SHOW LIVE · TAP ANY STAND');
   const shotCounter = useRef(0);
+  const autoSeqRef = useRef(0);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const theme = ENV_THEMES[env];
 
@@ -310,6 +316,64 @@ export function InteractiveStadiumArena() {
     }, 2400);
   }, [soundOn, spawnBurst, theme.accent, theme.baseDb, theme.ropeColor]);
 
+  // Smooth autonomous cinematic drone camera sway (respects prefers-reduced-motion)
+  useEffect(() => {
+    if (!autoPlay || isHovering) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+
+    let rafId = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = (now - start) / 1000;
+      setAutoTilt({
+        x: Math.sin(t * 0.55) * 5.2,
+        y: Math.cos(t * 0.42) * 2.8,
+      });
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [autoPlay, isHovering]);
+
+  // Autonomous live shot & light-show director (fires every 3.2s when Auto-Show is ON)
+  useEffect(() => {
+    if (!autoPlay) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+
+    const runStep = () => {
+      const idx = autoSeqRef.current;
+      autoSeqRef.current += 1;
+      if (idx % 6 === 5) {
+        triggerLightShow();
+        return;
+      }
+      const zone = FIELD_ZONES[idx % FIELD_ZONES.length]!;
+      const outcome: ShotOutcome = idx % 5 === 3 ? 'W' : zone.outcome;
+      triggerShot({
+        x: outcome === 'W' ? 500 : zone.x,
+        y: outcome === 'W' ? 252 : zone.y,
+        outcome,
+        label:
+          outcome === 'W'
+            ? 'AUTO REPLAY · DEADLY YORKER!'
+            : `AUTO · ${zone.label.toUpperCase()} ${OUTCOME_META[outcome].title}`,
+      });
+    };
+
+    const initialTimer = window.setTimeout(runStep, 900);
+    const interval = window.setInterval(runStep, 3200);
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(interval);
+    };
+  }, [autoPlay, triggerLightShow, triggerShot]);
+
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (!stageRef.current) return;
     const rect = stageRef.current.getBoundingClientRect();
@@ -358,8 +422,22 @@ export function InteractiveStadiumArena() {
           </p>
         </div>
 
-        {/* Sound + Reset */}
-        <div className="flex items-center gap-2">
+        {/* Auto-Show + Sound + Reset */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAutoPlay((v) => !v)}
+            aria-label={autoPlay ? 'Pause stadium auto animation' : 'Resume stadium auto animation'}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-black uppercase tracking-wider transition',
+              autoPlay
+                ? 'border-[#22C55E]/60 bg-[#22C55E]/15 text-[#86EFAC]'
+                : 'border-white/20 bg-white/[0.06] text-white/80 hover:text-white',
+            )}
+          >
+            {autoPlay ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            <span>{autoPlay ? 'Auto On' : 'Auto Off'}</span>
+          </button>
           <button
             type="button"
             onClick={() => setSoundOn((v) => !v)}
@@ -439,8 +517,12 @@ export function InteractiveStadiumArena() {
       {/* ================================================================= */}
       <div
         ref={stageRef}
+        onPointerEnter={() => setIsHovering(true)}
         onPointerMove={handlePointerMove}
-        onPointerLeave={() => setTilt({ x: 0, y: 0 })}
+        onPointerLeave={() => {
+          setIsHovering(false);
+          setTilt({ x: 0, y: 0 });
+        }}
         className="relative w-full overflow-hidden rounded-[32px] border border-white/20 shadow-[0_36px_100px_-24px_rgba(0,0,0,0.85)]"
         style={{
           background: theme.skyBg,
@@ -519,8 +601,8 @@ export function InteractiveStadiumArena() {
         >
           <motion.div
             animate={{
-              rotateX: camSpec.rotateX * 0.45 + tilt.y,
-              rotateY: tilt.x,
+              rotateX: camSpec.rotateX * 0.45 + (isHovering ? tilt.y : autoTilt.y),
+              rotateY: isHovering ? tilt.x : autoTilt.x,
               scale: camSpec.scale,
             }}
             transition={{ type: 'spring', stiffness: 120, damping: 18, mass: 0.6 }}
@@ -562,9 +644,25 @@ export function InteractiveStadiumArena() {
                 </filter>
               </defs>
 
-              {/* Corner Floodlight Beams */}
-              <polygon points="95,45 480,305 180,360" fill="url(#kb-beam-l)" opacity={lightShowActive ? 0.95 : 0.65} />
-              <polygon points="905,45 520,305 820,360" fill="url(#kb-beam-r)" opacity={lightShowActive ? 0.95 : 0.65} />
+              {/* Corner Floodlight Sweeping Beams */}
+              <polygon points="95,45 480,305 180,360" fill="url(#kb-beam-l)" opacity={lightShowActive ? 0.95 : 0.68}>
+                <animateTransform
+                  attributeName="transform"
+                  type="rotate"
+                  values="-8 95 45;10 95 45;-8 95 45"
+                  dur="7s"
+                  repeatCount="indefinite"
+                />
+              </polygon>
+              <polygon points="905,45 520,305 820,360" fill="url(#kb-beam-r)" opacity={lightShowActive ? 0.95 : 0.68}>
+                <animateTransform
+                  attributeName="transform"
+                  type="rotate"
+                  values="8 905 45;-10 905 45;8 905 45"
+                  dur="7s"
+                  repeatCount="indefinite"
+                />
+              </polygon>
 
               {/* Outer Concrete Stadium Roof & Upper Bowl */}
               <ellipse cx="500" cy="295" rx="486" ry="248" fill="#09090d" stroke={theme.accent} strokeOpacity="0.35" strokeWidth="2.5" />
@@ -680,6 +778,23 @@ export function InteractiveStadiumArena() {
                 strokeWidth="1.6"
                 strokeDasharray="8 8"
               />
+
+              {/* Breathing Holographic Pitch Halo */}
+              <ellipse
+                cx="500"
+                cy="295"
+                rx="64"
+                ry="82"
+                fill="none"
+                stroke={theme.accent}
+                strokeWidth="1.5"
+                strokeOpacity="0.45"
+                filter="url(#kb-glow)"
+              >
+                <animate attributeName="rx" values="56;78;56" dur="3.4s" repeatCount="indefinite" />
+                <animate attributeName="ry" values="72;96;72" dur="3.4s" repeatCount="indefinite" />
+                <animate attributeName="stroke-opacity" values="0.2;0.75;0.2" dur="3.4s" repeatCount="indefinite" />
+              </ellipse>
 
               {/* Holographic 22-Yard Pitch Strip */}
               <rect
