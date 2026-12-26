@@ -16,7 +16,7 @@
     "dev:web": "npm run dev --workspace=@krikbuzz/web",
     "typecheck": "npm run typecheck --workspace=@krikbuzz/shared && npm run typecheck --workspace=@krikbuzz/api && npm run typecheck --workspace=@krikbuzz/web",
     "lint": "npm run lint --workspace=@krikbuzz/shared && npm run lint --workspace=@krikbuzz/api && npm run lint --workspace=@krikbuzz/web",
-    "test": "npm run test --workspace=@krikbuzz/shared && npm run test --workspace=@krikbuzz/api",
+    "test": "npm run test --workspace=@krikbuzz/shared && npm run test --workspace=@krikbuzz/api && npm run test --workspace=@krikbuzz/web",
     "test:load": "node tests/load/ws-load-test.mjs",
     "test:e2e": "npx playwright test",
     "db:migrate": "npm run db:migrate --workspace=@krikbuzz/api"

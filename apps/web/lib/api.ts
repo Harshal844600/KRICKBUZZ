@@ -382,12 +382,38 @@ export const api = {
     }
   },
 
-  // Ask AI
-  askMatch: (matchId: string, question: string) =>
-    apiFetch<AskMatchResponse>(`/api/matches/${encodeURIComponent(matchId)}/ask`, {
-      method: 'POST',
-      body: JSON.stringify({ question }),
-    }),
+  // Ask AI (falls back to same-origin grounded /api/ask when Express API isn't attached)
+  askMatch: async (matchId: string, question: string): Promise<AskMatchResponse> => {
+    const askCloud = async () => {
+      const res = await fetch('/api/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ matchId, question }),
+      });
+      const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) {
+        throw new ApiError(
+          res.status,
+          typeof json.error === 'string' ? json.error : 'Unable to reach Ask the Match AI.',
+        );
+      }
+      return json as unknown as AskMatchResponse;
+    };
+    if (typeof window !== 'undefined' && !isBackendConfigured()) {
+      return askCloud();
+    }
+    try {
+      return await apiFetch<AskMatchResponse>(`/api/matches/${encodeURIComponent(matchId)}/ask`, {
+        method: 'POST',
+        body: JSON.stringify({ question }),
+      });
+    } catch (err) {
+      if (typeof window !== 'undefined' && err instanceof ApiError && err.status === 0) {
+        return askCloud();
+      }
+      throw err;
+    }
+  },
 
   // User stats
   getMyPredictions: (token: string) =>

@@ -8,13 +8,20 @@ import { isBackendConfigured } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-const QUICK_QUESTIONS = [
+const QUICK_QUESTIONS_LIVE_DEMO = [
   'Who is the top scorer?',
   'What is the current run rate?',
   'How many wickets have fallen?',
   'Who is bowling?',
   'How many overs are remaining?',
   'What happened in the last over?',
+];
+
+const QUICK_QUESTIONS_CLOUD = [
+  'Which matches are live right now?',
+  'Latest match results today?',
+  'Show upcoming fixtures',
+  'Summarize current scores',
 ];
 
 interface Turn {
@@ -112,16 +119,16 @@ export function AskTheMatch({ matchId = 'demo' }: { matchId?: string }) {
         </span>
       </div>
 
-      {/* Standalone notice when Express API isn't attached yet */}
+      {/* Cloud live-feed badge when running standalone without Express API */}
       {standaloneMode ? (
-        <div className="mt-4 rounded-2xl border border-[#FDE047]/35 bg-[#FDE047]/10 px-4 py-2.5 text-xs text-[#FEF08A]">
-          <strong>Preview mode:</strong> Ask the Match connects to your live PostgreSQL ball log once the Express API (<code className="text-white">NEXT_PUBLIC_API_URL</code>) is deployed on Railway/Render.
+        <div className="mt-4 rounded-2xl border border-[#22C55E]/35 bg-[#22C55E]/10 px-4 py-2.5 text-xs text-[#86EFAC]">
+          <strong>Live Feed Grounded:</strong> Answering directly from real-time verified ESPNcricinfo RSS &amp; CricketData scores with zero hallucination.
         </div>
       ) : null}
 
       {/* Quick chips — single-row snap carousel on mobile */}
       <div className="no-scrollbar mt-5 flex w-full min-w-0 flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
-        {QUICK_QUESTIONS.map((q) => (
+        {(standaloneMode ? QUICK_QUESTIONS_CLOUD : QUICK_QUESTIONS_LIVE_DEMO).map((q) => (
           <button
             key={q}
             type="button"

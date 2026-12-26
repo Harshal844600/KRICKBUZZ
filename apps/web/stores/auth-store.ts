@@ -56,24 +56,48 @@ export const useAuthStore = create<AuthState>()(
         const { token, refreshToken, authProvider } = get();
         if (!token) return;
 
-        // If session was created directly via cloud Supabase Auth (e.g. mobile/Vercel fallback), verify with Supabase
+        // If session was created directly via cloud Supabase Auth (e.g. mobile/Vercel fallback), verify or refresh with Supabase
         if (authProvider === 'supabase' && supabaseClient) {
           const { data, error } = await supabaseClient.auth.getUser(token);
-          if (error || !data.user) {
-            set({ token: null, refreshToken: null, user: null, authProvider: null });
+          if (!error && data.user) {
+            set({
+              user: {
+                id: data.user.id,
+                email: data.user.email ?? '',
+                name: String(
+                  data.user.user_metadata?.name ?? data.user.email?.split('@')[0] ?? 'Fan',
+                ),
+                role: 'fan',
+                avatarUrl: null,
+              },
+            });
             return;
           }
-          set({
-            user: {
-              id: data.user.id,
-              email: data.user.email ?? '',
-              name: String(
-                data.user.user_metadata?.name ?? data.user.email?.split('@')[0] ?? 'Fan',
-              ),
-              role: 'fan',
-              avatarUrl: null,
-            },
-          });
+          if (refreshToken) {
+            const { data: refData, error: refErr } = await supabaseClient.auth.refreshSession({
+              refresh_token: refreshToken,
+            });
+            if (!refErr && refData.session && refData.user) {
+              set({
+                token: refData.session.access_token,
+                refreshToken: refData.session.refresh_token,
+                user: {
+                  id: refData.user.id,
+                  email: refData.user.email ?? '',
+                  name: String(
+                    refData.user.user_metadata?.name ??
+                      refData.user.email?.split('@')[0] ??
+                      'Fan',
+                  ),
+                  role: 'fan',
+                  avatarUrl: null,
+                },
+                authProvider: 'supabase',
+              });
+              return;
+            }
+          }
+          set({ token: null, refreshToken: null, user: null, authProvider: null });
           return;
         }
 
