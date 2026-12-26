@@ -35,7 +35,7 @@ async function apiFetch<T>(
   if (typeof window !== 'undefined' && (!baseUrl || !isBackendConfigured())) {
     throw new ApiError(
       0,
-      'Backend API URL is not connected to this deployment yet.',
+      'This feature requires the live API server, which is currently offline.',
       'BACKEND_UNCONFIGURED',
     );
   }
@@ -61,7 +61,7 @@ async function apiFetch<T>(
       ? 'Server took too long to respond. Please check your connection and try again.'
       : isBackendConfigured()
         ? 'Cannot reach the Krikbuzz API server. Please check your internet connection or try again shortly.'
-        : 'Backend API URL is not configured for this mobile/cloud domain yet.';
+        : 'This feature is temporarily unavailable in standalone mode.';
     throw new ApiError(0, msg, isAbort ? 'TIMEOUT' : 'NETWORK_ERROR');
   } finally {
     clearTimeout(timer);
