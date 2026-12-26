@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Scoreboard } from '@/components/match/scoreboard';
 import { AskTheMatch } from '@/components/ask/ask-the-match';
 import { HeroPitchInteractive } from '@/components/landing/hero-pitch-interactive';
+import { InteractiveStadiumArena } from '@/components/landing/interactive-stadium-arena';
 import { T20ScoresHub } from '@/components/match/t20-scores-hub';
 import { CricketTrivia } from '@/components/arcade/cricket-trivia';
 
@@ -270,6 +271,11 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      {/* ================================================================= */}
+      {/* FUTURISTIC INTERACTIVE 3D STADIUM ARENA                           */}
+      {/* ================================================================= */}
+      <InteractiveStadiumArena />
 
       {/* ================================================================= */}
       {/* LIVE T20 SCORES & UPCOMING FIXTURES HUB                           */}
